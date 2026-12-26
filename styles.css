@@ -693,6 +693,102 @@ button {
   font-size: 0.88rem;
 }
 
+.result-section .reading-metaphor {
+  margin: 4px 0 0;
+  font-size: 1.45rem;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.reading-block {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.reading-block h5 {
+  margin: 0 0 6px;
+  color: var(--sage-deep);
+  font-size: 0.95rem;
+}
+
+.reading-block p,
+.timing-row p {
+  margin: 0;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.reading-block p + p {
+  margin-top: 6px;
+}
+
+.reading-caution {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: rgba(196, 154, 71, 0.16);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.timing-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.timing-row {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 250, 243, 0.72);
+}
+
+.timing-row dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: baseline;
+  margin: 8px 0 0;
+}
+
+.timing-row dd {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.timing-row dt,
+.luck-chips span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.luck-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.luck-good {
+  background: rgba(101, 123, 102, 0.2);
+  color: #34473a;
+}
+
+.luck-normal {
+  background: rgba(40, 35, 29, 0.07);
+  color: #655d54;
+}
+
+.luck-bad {
+  background: rgba(216, 117, 91, 0.2);
+  color: #8a3a25;
+}
+
 .disclaimer {
   color: var(--muted);
   font-size: 0.78rem;

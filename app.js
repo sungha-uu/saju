@@ -245,7 +245,7 @@ function renderForm(serviceKey, fields) {
   form.innerHTML = `
     <div class="field-grid">${fields.map((field) => renderField(field)).join("")}</div>
     <div class="form-actions">
-      <button class="primary-button" type="submit"><i data-lucide="wand-sparkles"></i>프롬프트 생성</button>
+      <button class="primary-button" type="submit"><i data-lucide="wand-sparkles"></i>${serviceKey === "saju" ? "풀이 보기" : "프롬프트 생성"}</button>
     </div>
   `;
 
@@ -412,7 +412,7 @@ function makeRecentTitle(serviceKey, data) {
 
 function renderResult(serviceKey, formData) {
   const renderers = { saju: renderSajuResult, compatibility: renderCompatibilityResult, daily: renderDailyResult, naming: renderNamingResult };
-  $("#resultTitle").textContent = "프롬프트 생성 완료";
+  $("#resultTitle").textContent = serviceKey === "saju" ? "사주 풀이" : "프롬프트 생성 완료";
   $("#resultCard").innerHTML = renderers[serviceKey](formData);
   refreshIcons();
 }
@@ -436,19 +436,20 @@ function renderSajuResult(data) {
   const prompt = buildGptPrompt(analysis);
 
   return `
-    <div class="result-section">
-      <div class="prompt-head">
-        <h4>웹 GPT 붙여넣기용 프롬프트</h4>
-        <button class="ghost-button compact" type="button" data-action="copy-prompt"><i data-lucide="copy"></i>프롬프트 복사</button>
-      </div>
-      <textarea id="gptPrompt" class="prompt-box" readonly>${escapeHtml(prompt)}</textarea>
-    </div>
     <div class="score-card">
       <p>${escapeHtml(analysis.input.name)}님의 계산 기반 사주 리포트</p>
       <h4>${analysis.dayMaster.stem}일간 · ${analysis.dayMaster.element} 기운</h4>
     </div>
     <div class="keyword-row">
       ${analysis.keySignals.map((keyword) => `<span class="tag">${keyword}</span>`).join("")}
+    </div>
+    ${renderReadingSection(analysis)}
+    <div class="result-section">
+      <div class="prompt-head">
+        <h4>웹 GPT 붙여넣기용 프롬프트</h4>
+        <button class="ghost-button compact" type="button" data-action="copy-prompt"><i data-lucide="copy"></i>프롬프트 복사</button>
+      </div>
+      <textarea id="gptPrompt" class="prompt-box" readonly>${escapeHtml(prompt)}</textarea>
     </div>
     ${renderPillarSection(analysis)}
     ${renderElementSection(analysis)}
@@ -457,8 +458,7 @@ function renderSajuResult(data) {
     ${renderPatternSection(analysis)}
     ${renderDaewoonSection(analysis)}
     ${renderSewoonSection(analysis)}
-    ${renderCareerMoneySection(analysis)}
-    ${disclaimer("이 화면은 정적 문구 풀이가 아니라 만세력/명리 계산값을 정리한 결과입니다. 다만 출생시간이 없거나 24절기 시각 데이터가 부족한 경우에는 해당 항목을 추정하지 않고 제한 사항으로 표시합니다.")}
+    ${disclaimer("만세력 계산값에 앱이 정한 한 가지 풀이 기준을 적용한 오락용 결과입니다. 사주는 유파와 상담가에 따라 다르게 풀이하며, 중요한 결정은 현실의 정보와 전문가 조언으로 하세요.")}
   `;
 }
 
@@ -474,12 +474,13 @@ function analyzeSaju(data) {
   const tenGodScore = calculateTenGodScore(dayMaster, pillars);
   const hiddenStemReport = getHiddenStemReport(dayMaster, pillars);
   const pattern = determinePattern(dayMaster, monthPillar);
-  const usefulGods = determineUsefulGods(dayMaster, elementScore, monthPillar);
-  const daewoon = calculateDaewoon(data, yearPillar, monthPillar, unknownTime);
-  const sewoon = calculateSewoon(data, dayMaster, pillars);
-  const luckSignals = judgeLuckSignals(dayMaster, sewoon);
+  const strength = judgeStrength(dayMaster, tenGodScore);
+  const usefulGods = judgeUsefulGods(dayMaster, elementScore, strength, monthPillar);
+  const luckContext = { dayMaster, elementScore, strength, usefulGods, pillars };
+  const daewoon = calculateDaewoon(data, yearPillar, monthPillar, unknownTime, luckContext);
+  const sewoon = calculateSewoon(data, dayMaster, pillars, luckContext);
 
-  return {
+  const analysis = {
     input: {
       name: data.nickname || "사용자",
       birthDate: data.birthDate,
@@ -499,15 +500,18 @@ function analyzeSaju(data) {
     usefulGods,
     daewoon,
     sewoon,
-    luckSignals,
+    strength,
     keySignals: [
       `${dayMaster.stem}${dayMaster.element} 일간`,
-      `${elementScore.strongest.element} 과다`,
-      `${elementScore.weakest.element} 보완`,
-      `${pattern.name}`,
+      `${elementScore.strongest.element} 강함`,
+      `${elementScore.weakest.element} 약함`,
+      strength.label,
+      `용신 ${usefulGods.yongshin}`,
       unknownTime ? "시주 미상" : `${hourPillar.stem}${hourPillar.branch} 시주`,
     ],
   };
+  analysis.reading = buildReading(analysis);
+  return analysis;
 }
 
 function renderPillarSection(analysis) {
@@ -541,7 +545,7 @@ function renderElementSection(analysis) {
     <div class="result-section">
       <h4>오행 점수</h4>
       <div class="element-bars">${renderElementBars(analysis.elementScore.percent)}</div>
-      <p class="section-lead">천간, 지지 본기, 지장간을 가중치로 반영했습니다. 가장 강한 기운은 ${analysis.elementScore.strongest.element}, 가장 약한 기운은 ${analysis.elementScore.weakest.element}입니다.</p>
+      <p class="section-lead">태어난 달을 가장 크게 보고 천간과 지지 속 기운(지장간)을 함께 반영했습니다. 가장 강한 기운은 ${analysis.elementScore.strongest.element}, 가장 약한 기운은 ${analysis.elementScore.weakest.element}입니다.</p>
     </div>
   `;
 }
@@ -579,7 +583,7 @@ function renderPatternSection(analysis) {
       <div class="flow-grid">
         <div class="flow-card"><span>격국 후보</span><b>${analysis.pattern.name}</b><p>${analysis.pattern.reason}</p></div>
         <div class="flow-card"><span>용신 후보</span><b>${analysis.usefulGods.yongshin}</b><p>${analysis.usefulGods.reason}</p></div>
-        <div class="flow-card"><span>희신/기신 후보</span><b>${analysis.usefulGods.heeshin} / ${analysis.usefulGods.gishin}</b><p>오행 과다/부족과 일간 강약을 기준으로 잡은 1차 후보입니다.</p></div>
+        <div class="flow-card"><span>희신/기신 후보</span><b>${analysis.usefulGods.heeshin} / ${analysis.usefulGods.gishin}</b><p>용신을 돕거나 거스르는 기운입니다. 유파에 따라 다르게 볼 수 있습니다.</p></div>
       </div>
     </div>
   `;
@@ -588,11 +592,11 @@ function renderPatternSection(analysis) {
 function renderDaewoonSection(analysis) {
   return `
     <div class="result-section">
-      <h4>대운 분석</h4>
+      <h4>10년마다 바뀌는 운(대운)</h4>
       <p class="section-lead">${analysis.daewoon.note}</p>
       <div class="timeline-list">
         ${analysis.daewoon.cycles
-          .map((cycle) => `<div class="timeline-item"><span>${cycle.ageText}</span><div><b>${cycle.pillar}</b><p>${cycle.summary}</p></div></div>`)
+          .map((cycle) => `<div class="timeline-item"><span>${cycle.ageText}</span><div><b>${cycle.pillar}${cycle.isCurrent ? " · 지금" : ""}</b>${renderLuckChips(cycle.luck)}<p>${cycle.luck.text}</p></div></div>`)
           .join("")}
       </div>
     </div>
@@ -602,24 +606,11 @@ function renderDaewoonSection(analysis) {
 function renderSewoonSection(analysis) {
   return `
     <div class="result-section">
-      <h4>세운 신호</h4>
+      <h4>한 해 운(세운)</h4>
       <div class="timeline-list">
         ${analysis.sewoon
-          .map((year) => `<div class="timeline-item"><span>${year.year}년</span><div><b>${year.pillar} · ${year.age}세</b><p>${year.signals.join(" / ")}</p></div></div>`)
+          .map((year) => `<div class="timeline-item"><span>${year.year}년</span><div><b>${year.pillar} · ${year.age}세</b>${renderLuckChips(year.luck)}<p>${year.luck.text}</p></div></div>`)
           .join("")}
-      </div>
-    </div>
-  `;
-}
-
-function renderCareerMoneySection(analysis) {
-  return `
-    <div class="result-section">
-      <h4>관운 · 재물운 · 이직운 계산 신호</h4>
-      <div class="flow-grid">
-        <div class="flow-card"><span>관운</span><b>${analysis.luckSignals.official.level}</b><p>${analysis.luckSignals.official.reason}</p></div>
-        <div class="flow-card"><span>재물운</span><b>${analysis.luckSignals.wealth.level}</b><p>${analysis.luckSignals.wealth.reason}</p></div>
-        <div class="flow-card"><span>이직운</span><b>${analysis.luckSignals.change.level}</b><p>${analysis.luckSignals.change.reason}</p></div>
       </div>
     </div>
   `;
@@ -636,9 +627,10 @@ ${buildReportOutputInstructions("사주 리포트")}
 
 해석 규칙:
 - 계산값에 근거해서만 해석하고, 없는 데이터를 지어내지 말 것.
+- [앱의 풀이 판단]의 비유, 강약, 용신, 시기별 좋음/보통/주의 판단을 그대로 따르고 바꾸지 말 것. 이유와 생활 조언을 덧붙여 자세히 풀어 쓸 것.
 - 출생시간이 미상이어도 답변을 회피하지 말 것. 시주가 없어 정확도가 제한된다고 밝힌 뒤, 제공된 연주/월주/일주와 오행/십성/대운/세운 기준으로 가능한 범위에서 최대한 구체적으로 해석할 것.
 - 어린 시절, 성향, 건강/컨디션, 금전운, 직업운, 사업운, 배우자/관계운, 자식운, 대운/세운, 조심할 시기, 운이 트이는 시기를 충분히 길게 풀어쓸 것.
-- 사용자가 별도 질문을 입력했다면, 사주 원국/대운/세운/운 신호에 근거해 별도 상담 답변을 작성할 것.
+- 사용자가 별도 질문을 입력했다면, 사주 원국/대운/세운/앱의 풀이 판단에 근거해 별도 상담 답변을 작성할 것.
 - 질병 진단, 투자 확정, 합격/이직/사업 성공 보장처럼 단정적인 표현은 피하고 참고용으로 쓸 것.
 - 사주 용어를 쓸 때는 괄호나 짧은 문장으로 의미를 풀어 설명할 것.
 
@@ -668,6 +660,8 @@ ${Object.entries(analysis.tenGodScore.raw).map(([key, value]) => `${key}: ${valu
 [지장간]
 ${analysis.hiddenStemReport.map((row) => `${row.label} ${row.branch}: ${row.hidden.map((item) => `${item.stem}/${item.tenGod}`).join(", ")}`).join("\n")}
 
+${buildReadingPrompt(analysis)}
+
 [격국/용신 후보]
 격국 후보: ${analysis.pattern.name} - ${analysis.pattern.reason}
 용신 후보: ${analysis.usefulGods.yongshin}
@@ -677,15 +671,10 @@ ${analysis.hiddenStemReport.map((row) => `${row.label} ${row.branch}: ${row.hidd
 
 [대운]
 ${analysis.daewoon.note}
-${analysis.daewoon.cycles.map((cycle) => `${cycle.ageText}: ${cycle.pillar} - ${cycle.summary}`).join("\n")}
+${analysis.daewoon.cycles.map((cycle) => `${cycle.ageText}${cycle.isCurrent ? "(현재)" : ""}: ${cycle.pillar} - ${levelsText(cycle.luck)}. ${cycle.luck.text}`).join("\n")}
 
 [세운]
-${analysis.sewoon.map((year) => `${year.year}년(${year.age}세) ${year.pillar}: ${year.signals.join(", ")}`).join("\n")}
-
-[운 신호]
-관운: ${analysis.luckSignals.official.level} - ${analysis.luckSignals.official.reason}
-재물운: ${analysis.luckSignals.wealth.level} - ${analysis.luckSignals.wealth.reason}
-이직운: ${analysis.luckSignals.change.level} - ${analysis.luckSignals.change.reason}
+${analysis.sewoon.map((year) => `${year.year}년(${year.age}세) ${year.pillar}: ${year.signals.join(", ")}. ${levelsText(year.luck)}. ${year.luck.text}`).join("\n")}
 
 [사용자 질문 답변 지시]
 ${analysis.input.question ? `질문: ${analysis.input.question}
@@ -705,35 +694,23 @@ function calculateHourPillar(dayStem, birthTime) {
 
 function calculateElementScore(pillars) {
   const raw = Object.fromEntries(elementOrder.map((element) => [element, 0]));
-  Object.values(pillars)
-    .filter(Boolean)
-    .forEach((pillar) => {
-      raw[stemInfo(pillar.stem).element] += 10;
-      raw[branchInfo(pillar.branch).element] += 6;
-      branchInfo(pillar.branch).hidden.forEach((stem, index) => {
-        raw[stemInfo(stem).element] += [5, 3, 1][index] || 1;
-      });
-    });
-  const total = Object.values(raw).reduce((sum, value) => sum + value, 0) || 1;
-  const percent = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Math.round((value / total) * 100)]));
+  weightedStems(pillars).forEach(({ stem, weight }) => (raw[stemInfo(stem).element] += weight));
   const sorted = Object.entries(raw).sort((a, b) => b[1] - a[1]);
-  return { raw, percent, strongest: { element: sorted[0][0], score: sorted[0][1] }, weakest: { element: sorted.at(-1)[0], score: sorted.at(-1)[1] } };
+  return {
+    raw: roundScores(raw),
+    percent: toPercent(raw),
+    strongest: { element: sorted[0][0], score: sorted[0][1] },
+    weakest: { element: sorted.at(-1)[0], score: sorted.at(-1)[1] },
+  };
 }
 
 function calculateTenGodScore(dayMaster, pillars) {
   const names = ["비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인"];
   const raw = Object.fromEntries(names.map((name) => [name, 0]));
-  Object.values(pillars)
-    .filter(Boolean)
-    .forEach((pillar) => {
-      raw[getTenGod(dayMaster, stemInfo(pillar.stem))] += 10;
-      branchInfo(pillar.branch).hidden.forEach((stem, index) => {
-        raw[getTenGod(dayMaster, stemInfo(stem))] += [5, 3, 1][index] || 1;
-      });
-    });
-  const total = Object.values(raw).reduce((sum, value) => sum + value, 0) || 1;
-  const percent = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Math.round((value / total) * 100)]));
-  return { raw, percent };
+  weightedStems(pillars)
+    .filter((item) => !item.isDayMaster)
+    .forEach(({ stem, weight }) => (raw[getTenGod(dayMaster, stemInfo(stem))] += weight));
+  return { raw: roundScores(raw), percent: toPercent(raw) };
 }
 
 function getTenGod(dayMaster, target) {
@@ -762,42 +739,29 @@ function determinePattern(dayMaster, monthPillar) {
   const tenGod = getTenGod(dayMaster, stemInfo(mainStem));
   return {
     name: `${tenGod}격 후보`,
-    reason: `월지 ${monthPillar.branch}의 주 지장간 ${mainStem}이 일간 ${dayMaster.stem} 기준 ${tenGod}으로 작동합니다.`,
+    reason: `월지 ${monthPillar.branch}의 주 지장간 ${withParticle(mainStem, "이", "가")} 일간 ${dayMaster.stem} 기준 ${withParticle(tenGod, "으로", "로")} 작동합니다.`,
   };
 }
 
-function determineUsefulGods(dayMaster, elementScore, monthPillar) {
-  const strongest = elementScore.strongest.element;
-  const weakest = elementScore.weakest.element;
-  const controllingStrong = Object.entries(elementControls).find(([, controlled]) => controlled === strongest)?.[0] || weakest;
-  const dayElementWeak = elementScore.raw[dayMaster.element] <= elementScore.weakest.score + 4;
-  const yongshin = dayElementWeak ? dayMaster.element : controllingStrong;
-  const heeshin = dayElementWeak ? Object.entries(elementFeeds).find(([, fed]) => fed === dayMaster.element)?.[0] || weakest : weakest;
-  return {
-    yongshin,
-    heeshin,
-    gishin: strongest,
-    reason: `월지 ${monthPillar.branch} 계절성과 오행 점수상 ${strongest}이 강하고 ${weakest}이 약합니다. 일간 ${dayMaster.stem}의 강약과 균형을 기준으로 1차 후보를 잡았습니다.`,
-  };
-}
-
-function calculateDaewoon(data, yearPillar, monthPillar, unknownTime) {
+function calculateDaewoon(data, yearPillar, monthPillar, unknownTime, luckContext) {
   const gender = data.gender || "선택 안 함";
   const yearStem = stemInfo(yearPillar.stem);
   const forward = gender === "남성" ? yearStem.yinyang === "양" : gender === "여성" ? yearStem.yinyang === "음" : null;
   const directionText = forward === null ? "성별 미선택으로 순행/역행 판단 보류" : forward ? "순행" : "역행";
   const monthIndex = gapjaIndex(monthPillar.stem, monthPillar.branch);
-  const birthYear = data.calendarDay.solar_year;
   const start = forward === null ? null : calculateDaewoonStart(data.calendarDay, forward);
+  const monthsSinceBirth = (Date.now() / 60000 - data.calendarDay.birth_minutes) / (24 * 60 * 30.4375);
   const cycles = Array.from({ length: 8 }, (_, index) => {
     const step = forward === false ? -(index + 1) : index + 1;
     const pillar = gapjaAt(monthIndex + step);
-    const ageStart = start ? `${start.age + index * 10}~${start.age + index * 10 + 9}세` : `${index + 1}번째 대운`;
-    const stemTenGod = getTenGod(stemInfo(parsePillar(data.calendarDay.day_ganji).stem), stemInfo(pillar.stem));
+    const ageStart = start ? start.years + index * 10 : undefined;
+    const monthsFromStart = start ? monthsSinceBirth - (start.totalMonths + index * 120) : -1;
     return {
-      ageText: ageStart,
-      pillar: `${pillar.stem}${pillar.branch}`,
-      summary: `${stemTenGod} 기운이 열리는 10년 단위 흐름입니다.${start ? ` ${start.termName} 기준 ${start.days}일 차이로 시작 나이를 계산했습니다.` : ` ${birthYear}년 출생자의 정확 시작 나이는 성별과 절기 기준이 필요합니다.`}`,
+      ageStart,
+      ageText: start ? `${ageStart}~${ageStart + 9}세` : `${index + 1}번째 대운`,
+      isCurrent: monthsFromStart >= 0 && monthsFromStart < 120,
+      pillar: pillarText(pillar),
+      luck: judgePeriod(pillar, luckContext),
     };
   });
   const startText = start
@@ -815,10 +779,10 @@ function calculateDaewoonStart(calendarDay, forward) {
   const exactDays = Math.abs(term.minutes - calendarDay.birth_minutes) / (24 * 60);
   const totalMonths = Math.round(exactDays * 4);
   const years = Math.floor(totalMonths / 12);
-  return { age: Math.max(1, years), years, months: totalMonths % 12, days: Math.round(exactDays * 10) / 10, termName: term.name };
+  return { years, totalMonths, months: totalMonths % 12, days: Math.round(exactDays * 10) / 10, termName: term.name };
 }
 
-function calculateSewoon(data, dayMaster, pillars) {
+function calculateSewoon(data, dayMaster, pillars, luckContext) {
   const birthYear = data.calendarDay.solar_year;
   const currentYear = new Date().getFullYear();
   return Array.from({ length: 10 }, (_, index) => {
@@ -826,39 +790,19 @@ function calculateSewoon(data, dayMaster, pillars) {
     const pillar = yearGanji(year);
     const tenGod = getTenGod(dayMaster, stemInfo(pillar.stem));
     const clashTargets = [pillars.year, pillars.month, pillars.day, pillars.hour].filter(Boolean).filter((item) => branchClashes[item.branch] === pillar.branch);
-    const signals = [`천간 ${pillar.stem}${topicParticle(pillar.stem)} ${tenGod}`];
+    const signals = [`천간 ${withParticle(pillar.stem, "은", "는")} ${tenGod}`];
     if (["정관", "편관"].includes(tenGod)) signals.push("관운/직장/책임 신호");
     if (["정재", "편재"].includes(tenGod)) signals.push("재물/계약/거래 신호");
     if (["식신", "상관"].includes(tenGod)) signals.push("표현/성과/이직 검토 신호");
     if (clashTargets.length) signals.push(`${clashTargets.map((item) => item.branch).join(",")}지와 충: 변화 압력`);
-    return { year, age: year - birthYear + 1, pillar: `${pillar.stem}${pillar.branch}`, tenGod, signals };
+    return { year, age: year - birthYear + 1, pillar: `${pillar.stem}${pillar.branch}`, tenGod, signals, luck: judgePeriod(pillar, luckContext) };
   });
 }
 
-function topicParticle(value) {
-  const code = String(value).charCodeAt(0);
-  if (code < 0xac00 || code > 0xd7a3) return "은";
-  return (code - 0xac00) % 28 === 0 ? "는" : "은";
-}
-
-function judgeLuckSignals(dayMaster, sewoon) {
-  const officialYears = sewoon.filter((year) => year.signals.some((signal) => signal.includes("관운")));
-  const wealthYears = sewoon.filter((year) => year.signals.some((signal) => signal.includes("재물")));
-  const changeYears = sewoon.filter((year) => year.signals.some((signal) => signal.includes("이직") || signal.includes("변화")));
-  return {
-    official: {
-      level: officialYears.length ? "활성" : "약함",
-      reason: officialYears.length ? `${officialYears.map((item) => `${item.year}년`).join(", ")}에 관성 세운이 들어옵니다.` : "향후 10년 세운 천간에서 관성 신호가 강하게 잡히지 않습니다.",
-    },
-    wealth: {
-      level: wealthYears.length ? "활성" : "보통",
-      reason: wealthYears.length ? `${wealthYears.map((item) => `${item.year}년`).join(", ")}에 재성 세운이 들어옵니다.` : "향후 10년 세운 천간에서 재성 신호가 적어 무리한 확장보다 구조 관리가 중요합니다.",
-    },
-    change: {
-      level: changeYears.length ? "강함" : "보통",
-      reason: changeYears.length ? `${changeYears.map((item) => `${item.year}년`).join(", ")}에 식상/충 신호가 있어 변화와 이동 압력이 커집니다.` : "충이나 식상 신호가 크게 몰리지 않아 급한 변화보다 누적형 흐름입니다.",
-    },
-  };
+function withParticle(word, closed, open) {
+  const last = (String(word).charCodeAt(String(word).length - 1) - 0xac00) % 28;
+  // "로"는 받침이 없거나 ㄹ 받침일 때 쓴다.
+  return `${word}${last === 0 || (open === "로" && last === 8) ? open : closed}`;
 }
 
 function parsePillar(value = "") {
