@@ -8,6 +8,7 @@ const services = {
       { name: "birthDate", label: "생년월일", type: "dateGroup" },
       { name: "birthTime", label: "출생 시간", type: "time" },
       { name: "calendar", label: "양력/음력", type: "select", options: ["양력", "음력"] },
+      { name: "leapMonth", label: "윤달에 태어났어요", type: "checkbox", lunarOnly: "calendar" },
       {
         name: "gender",
         label: "성별",
@@ -39,6 +40,7 @@ const services = {
       { name: "myBirthDate", label: "생년월일", type: "dateGroup" },
       { name: "myBirthTime", label: "출생 시간", type: "time" },
       { name: "myCalendar", label: "양력/음력", type: "select", options: ["양력", "음력"] },
+      { name: "myLeapMonth", label: "윤달에 태어났어요", type: "checkbox", lunarOnly: "myCalendar" },
       {
         name: "myGender",
         label: "성별",
@@ -56,6 +58,7 @@ const services = {
       { name: "theirBirthDate", label: "생년월일", type: "dateGroup" },
       { name: "theirBirthTime", label: "출생 시간", type: "time" },
       { name: "theirCalendar", label: "양력/음력", type: "select", options: ["양력", "음력"] },
+      { name: "theirLeapMonth", label: "윤달에 태어났어요", type: "checkbox", lunarOnly: "theirCalendar" },
       {
         name: "theirGender",
         label: "성별",
@@ -88,6 +91,7 @@ const services = {
       { name: "dailyBirthDate", label: "생년월일", type: "dateGroup" },
       { name: "dailyBirthTime", label: "출생 시간", type: "time" },
       { name: "dailyCalendar", label: "양력/음력", type: "select", options: ["양력", "음력"] },
+      { name: "dailyLeapMonth", label: "윤달에 태어났어요", type: "checkbox", lunarOnly: "dailyCalendar" },
       {
         name: "dailyGender",
         label: "성별",
@@ -176,34 +180,15 @@ const elementFeeds = { 목: "화", 화: "토", 토: "금", 금: "수", 수: "목
 const elementControls = { 목: "토", 토: "수", 수: "화", 화: "금", 금: "목" };
 const animals = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"];
 const branchClashes = { 자: "오", 축: "미", 인: "신", 묘: "유", 진: "술", 사: "해", 오: "자", 미: "축", 신: "인", 유: "묘", 술: "진", 해: "사" };
-const solarTerms = [
-  ["소한", 1, "jie"],
-  ["대한", 1, "zhong"],
-  ["입춘", 2, "jie"],
-  ["우수", 2, "zhong"],
-  ["경칩", 3, "jie"],
-  ["춘분", 3, "zhong"],
-  ["청명", 4, "jie"],
-  ["곡우", 4, "zhong"],
-  ["입하", 5, "jie"],
-  ["소만", 5, "zhong"],
-  ["망종", 6, "jie"],
-  ["하지", 6, "zhong"],
-  ["소서", 7, "jie"],
-  ["대서", 7, "zhong"],
-  ["입추", 8, "jie"],
-  ["처서", 8, "zhong"],
-  ["백로", 9, "jie"],
-  ["추분", 9, "zhong"],
-  ["한로", 10, "jie"],
-  ["상강", 10, "zhong"],
-  ["입동", 11, "jie"],
-  ["소설", 11, "zhong"],
-  ["대설", 12, "jie"],
-  ["동지", 12, "zhong"],
-];
-const solarTermConstants20 = [6.11, 20.84, 4.6295, 19.4599, 6.3826, 21.4155, 5.59, 20.888, 6.318, 21.86, 6.5, 22.2, 7.928, 23.65, 8.35, 23.95, 8.44, 23.822, 9.098, 24.218, 8.218, 23.08, 7.9, 22.6];
-const solarTermConstants21 = [5.4055, 20.12, 3.87, 18.74, 5.63, 20.646, 4.81, 20.1, 5.52, 21.04, 5.678, 21.37, 7.108, 22.83, 7.5, 23.13, 7.646, 23.042, 8.318, 23.438, 7.438, 22.36, 7.18, 21.94];
+const koreaTimeFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Seoul",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+});
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
@@ -264,6 +249,14 @@ function renderForm(serviceKey, fields) {
     </div>
   `;
 
+  form.querySelectorAll("[data-lunar-only]").forEach((row) => {
+    const calendar = form.elements[row.dataset.lunarOnly];
+    calendar.addEventListener("change", () => {
+      row.hidden = calendar.value !== "음력";
+      if (row.hidden) row.querySelector("input").checked = false;
+    });
+  });
+
   form.onsubmit = (event) => {
     event.preventDefault();
     if (!validateForm(serviceKey, form)) return;
@@ -291,7 +284,7 @@ function renderField(field) {
 
   if (field.type === "checkbox") {
     return `
-      <label class="toggle-row field full">
+      <label class="toggle-row field full" ${field.lunarOnly ? `data-lunar-only="${field.lunarOnly}" hidden` : ""}>
         <span>${field.label}</span>
         <input type="checkbox" name="${field.name}" value="true" />
       </label>
@@ -362,7 +355,7 @@ function renderLoadingThenResult(serviceKey, formData) {
   `;
 
   window.setTimeout(async () => {
-    await renderResultWithData(serviceKey, normalizedData);
+    if (!(await renderResultWithData(serviceKey, normalizedData))) return;
     state.recent.unshift({ service: services[serviceKey].title, title: makeRecentTitle(serviceKey, normalizedData), time: "방금 전" });
     state.recent = state.recent.slice(0, 5);
     renderRecent();
@@ -371,16 +364,32 @@ function renderLoadingThenResult(serviceKey, formData) {
 
 async function renderResultWithData(serviceKey, formData) {
   const enrichedData = { ...formData };
-  if (serviceKey === "saju" && formData.birthDate) enrichedData.calendarDay = await fetchCalendarDay(formData.birthDate, formData.calendar);
-  if (serviceKey === "compatibility") {
-    if (formData.myBirthDate) enrichedData.myCalendarDay = await fetchCalendarDay(formData.myBirthDate, formData.myCalendar);
-    if (formData.theirBirthDate) enrichedData.theirCalendarDay = await fetchCalendarDay(formData.theirBirthDate, formData.theirCalendar);
+  const lookups = {
+    saju: [["calendarDay", "birthDate", "birthTime", "calendar", "leapMonth", "unknownTime"]],
+    compatibility: [
+      ["myCalendarDay", "myBirthDate", "myBirthTime", "myCalendar", "myLeapMonth", "myUnknownTime"],
+      ["theirCalendarDay", "theirBirthDate", "theirBirthTime", "theirCalendar", "theirLeapMonth", "theirUnknownTime"],
+    ],
+    daily: [["calendarDay", "dailyBirthDate", "dailyBirthTime", "dailyCalendar", "dailyLeapMonth", "dailyUnknownTime"]],
+  }[serviceKey] || [];
+
+  for (const [target, dateKey, timeKey, calendarKey, leapKey, unknownKey] of lookups) {
+    if (!formData[dateKey]) continue;
+    const isLeap = formData[leapKey] === "true";
+    const time = formData[unknownKey] === "true" ? "" : formData[timeKey];
+    enrichedData[target] = await fetchSajuDay(formData[dateKey], time, formData[calendarKey], isLeap);
+    if (isLeap && !enrichedData[target]) {
+      $("#resultTitle").textContent = "날짜 확인 필요";
+      $("#resultCard").innerHTML = resultSection("윤달 날짜를 찾지 못했습니다", "입력한 해와 달에는 윤달이 없거나 그 날짜가 없습니다. 윤달 선택과 생년월일을 확인해 주세요.");
+      return false;
+    }
   }
-  if (serviceKey === "daily" && formData.dailyBirthDate) {
-    enrichedData.calendarDay = await fetchCalendarDay(formData.dailyBirthDate, formData.dailyCalendar);
-    enrichedData.todayCalendarDay = await fetchCalendarDay(formatDate(new Date()), "양력");
+  if (serviceKey === "daily" && enrichedData.calendarDay) {
+    const now = new Date();
+    enrichedData.todayCalendarDay = await fetchSajuDay(formatDate(now), formatTime(now), "양력");
   }
   renderResult(serviceKey, enrichedData);
+  return true;
 }
 
 function normalizeFormData(formData) {
@@ -420,7 +429,7 @@ function showResult() {
 
 function renderSajuResult(data) {
   if (!data.calendarDay) {
-    return resultSection("만세력 조회 실패", "입력한 날짜의 만세력 데이터를 찾지 못했습니다. 현재 정적 JSON 범위는 1900~2050년 양력 기준입니다.");
+    return resultSection("만세력 조회 실패", "입력한 날짜의 만세력 데이터를 찾지 못했습니다. 현재 정적 JSON 범위는 1900~2050년입니다.");
   }
 
   const analysis = analyzeSaju(data);
@@ -466,7 +475,7 @@ function analyzeSaju(data) {
   const hiddenStemReport = getHiddenStemReport(dayMaster, pillars);
   const pattern = determinePattern(dayMaster, monthPillar);
   const usefulGods = determineUsefulGods(dayMaster, elementScore, monthPillar);
-  const daewoon = calculateDaewoon(data, yearPillar, monthPillar);
+  const daewoon = calculateDaewoon(data, yearPillar, monthPillar, unknownTime);
   const sewoon = calculateSewoon(data, dayMaster, pillars);
   const luckSignals = judgeLuckSignals(dayMaster, sewoon);
 
@@ -480,6 +489,7 @@ function analyzeSaju(data) {
       question: data.question?.trim() || "",
     },
     calendarDay: data.calendarDay,
+    solarTermNote: data.calendarDay.solar_term_note,
     pillars,
     dayMaster,
     elementScore,
@@ -520,7 +530,8 @@ function renderPillarSection(analysis) {
           })
           .join("")}
       </div>
-      <p class="section-lead">음력 ${analysis.calendarDay.lunar_year}년 ${analysis.calendarDay.lunar_month}월 ${analysis.calendarDay.lunar_day}일, 세차 ${analysis.calendarDay.year_ganji}, 월건 ${analysis.calendarDay.month_ganji}, 일진 ${analysis.calendarDay.day_ganji}</p>
+      <p class="section-lead">음력 ${analysis.calendarDay.lunar_year}년 ${lunarMonthText(analysis.calendarDay)}월 ${analysis.calendarDay.lunar_day}일, 연주 ${analysis.calendarDay.year_ganji}, 월주 ${analysis.calendarDay.month_ganji}, 일주 ${analysis.calendarDay.day_ganji}</p>
+      <p class="section-lead">${analysis.solarTermNote}</p>
     </div>
   `;
 }
@@ -639,12 +650,14 @@ ${buildReportOutputInstructions("사주 리포트")}
 궁금한 점: ${analysis.input.question || "없음"}
 
 [만세력]
-음력: ${analysis.calendarDay.lunar_year}-${analysis.calendarDay.lunar_month}-${analysis.calendarDay.lunar_day}
+양력: ${analysis.calendarDay.date}
+음력: ${analysis.calendarDay.lunar_year}-${lunarMonthText(analysis.calendarDay)}-${analysis.calendarDay.lunar_day}
 연주: ${pillarText(analysis.pillars.year)}
 월주: ${pillarText(analysis.pillars.month)}
 일주: ${pillarText(analysis.pillars.day)}
 시주: ${pillarText(analysis.pillars.hour)}
 일간: ${analysis.dayMaster.stem}(${analysis.dayMaster.element}, ${analysis.dayMaster.yinyang})
+절기 기준: ${analysis.solarTermNote}
 
 [오행 점수]
 ${Object.entries(analysis.elementScore.raw).map(([key, value]) => `${key}: ${value}점 (${analysis.elementScore.percent[key]}%)`).join("\n")}
@@ -768,14 +781,14 @@ function determineUsefulGods(dayMaster, elementScore, monthPillar) {
   };
 }
 
-function calculateDaewoon(data, yearPillar, monthPillar) {
+function calculateDaewoon(data, yearPillar, monthPillar, unknownTime) {
   const gender = data.gender || "선택 안 함";
   const yearStem = stemInfo(yearPillar.stem);
   const forward = gender === "남성" ? yearStem.yinyang === "양" : gender === "여성" ? yearStem.yinyang === "음" : null;
   const directionText = forward === null ? "성별 미선택으로 순행/역행 판단 보류" : forward ? "순행" : "역행";
   const monthIndex = gapjaIndex(monthPillar.stem, monthPillar.branch);
-  const birthYear = Number(data.birthDate?.slice(0, 4)) || new Date().getFullYear();
-  const start = forward === null ? null : calculateDaewoonStart(data.birthDate, forward);
+  const birthYear = data.calendarDay.solar_year;
+  const start = forward === null ? null : calculateDaewoonStart(data.calendarDay, forward);
   const cycles = Array.from({ length: 8 }, (_, index) => {
     const step = forward === false ? -(index + 1) : index + 1;
     const pillar = gapjaAt(monthIndex + step);
@@ -788,54 +801,25 @@ function calculateDaewoon(data, yearPillar, monthPillar) {
     };
   });
   const startText = start
-    ? `대운 시작 나이: 약 ${start.age}세 ${start.months}개월. ${start.termName}까지 ${start.days}일을 3일=1년 기준으로 환산했습니다.`
+    ? `대운 시작 나이: 약 ${start.years}세 ${start.months}개월. ${start.termName}까지 ${start.days}일을 3일=1년 기준으로 환산했습니다.`
     : "대운 시작 나이: 성별 미선택으로 계산 보류.";
   return {
-    note: `${directionText}. ${startText} 현재 계산은 절기 날짜 기준 근사치이며, 시/분 단위 정밀 보정은 한국천문연구원 24절기 시각 데이터 연결 후 더 정확해집니다.`,
+    note: `${directionText}. ${startText} ${unknownTime ? "출생시간이 없어 낮 12시 출생으로 보고 계산했으므로 시작 시점이 두 달가량 다를 수 있습니다." : "출생 시각과 절기 시각의 차이로 계산했습니다."}`,
     cycles,
   };
 }
 
-function calculateDaewoonStart(birthDate, forward) {
-  const birth = parseLocalDate(birthDate);
-  if (!birth) return null;
-  const terms = getJieTermsAround(birth.getFullYear());
-  const target = forward
-    ? terms.find((term) => term.date > birth)
-    : [...terms].reverse().find((term) => term.date < birth);
-  if (!target) return null;
-  const msPerDay = 24 * 60 * 60 * 1000;
-  const days = Math.max(1, Math.round(Math.abs(target.date - birth) / msPerDay));
-  const totalMonths = Math.round(days * 4);
-  const age = Math.max(1, Math.floor(totalMonths / 12));
-  const months = totalMonths % 12;
-  return { age, months, days, termName: target.name };
-}
-
-function getJieTermsAround(year) {
-  return [year - 1, year, year + 1]
-    .flatMap((itemYear) => getSolarTermsForYear(itemYear))
-    .filter((term) => term.type === "jie")
-    .sort((a, b) => a.date - b.date);
-}
-
-function getSolarTermsForYear(year) {
-  const constants = year < 2000 ? solarTermConstants20 : solarTermConstants21;
-  const yy = year % 100;
-  return solarTerms.map(([name, month, type], index) => {
-    const day = Math.floor(yy * 0.2422 + constants[index] - Math.floor((yy - 1) / 4));
-    return { name, type, date: new Date(year, month - 1, day) };
-  });
-}
-
-function parseLocalDate(value) {
-  const [year, month, day] = String(value || "").split("-").map(Number);
-  if (!year || !month || !day) return null;
-  return new Date(year, month - 1, day);
+function calculateDaewoonStart(calendarDay, forward) {
+  const term = forward ? calendarDay.next_term : calendarDay.current_term;
+  if (!term) return null;
+  const exactDays = Math.abs(term.minutes - calendarDay.birth_minutes) / (24 * 60);
+  const totalMonths = Math.round(exactDays * 4);
+  const years = Math.floor(totalMonths / 12);
+  return { age: Math.max(1, years), years, months: totalMonths % 12, days: Math.round(exactDays * 10) / 10, termName: term.name };
 }
 
 function calculateSewoon(data, dayMaster, pillars) {
-  const birthYear = Number(data.birthDate?.slice(0, 4)) || new Date().getFullYear();
+  const birthYear = data.calendarDay.solar_year;
   const currentYear = new Date().getFullYear();
   return Array.from({ length: 10 }, (_, index) => {
     const year = currentYear + index;
@@ -928,6 +912,14 @@ function formatDate(date) {
   return `${year}-${month}-${day}`;
 }
 
+function formatTime(date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function lunarMonthText(day) {
+  return `${day.is_leap_month ? "윤" : ""}${day.lunar_month}`;
+}
+
 function renderElementBars(values) {
   return Object.entries(values)
     .map(
@@ -942,8 +934,103 @@ function renderElementBars(values) {
     .join("");
 }
 
-async function fetchCalendarDay(date, calendar = "양력") {
-  const staticDay = await fetchStaticCalendarDay(date, calendar);
+// 만세력 JSON의 세차·월건은 음력 해·달 기준이라 사주 연주·월주로 쓸 수 없다(윤달은 월건이 비어 있다).
+// 연주는 입춘, 월주는 12절의 시각을 기준으로 다시 정한다.
+async function fetchSajuDay(date, time, calendar = "양력", isLeap = false) {
+  const day = await fetchCalendarDay(date, calendar, isLeap);
+  if (!day) return null;
+  const terms = await loadJieTerms();
+  return terms ? applySolarTermPillars(day, time, terms) : null;
+}
+
+function applySolarTermPillars(day, time, terms) {
+  const birthMinutes = koreaTimeToUtcMinutes(day.date, time || "12:00");
+  const current = findSolarTermPillars(birthMinutes, terms);
+  if (!current) return null;
+
+  let note = `연주는 입춘, 월주는 절기 시각을 기준으로 정했습니다. 적용된 절기는 ${current.term.name}(${formatKoreaMinutes(current.term.minutes)})입니다.`;
+  if (!time) {
+    const start = findSolarTermPillars(koreaTimeToUtcMinutes(day.date, "00:00"), terms);
+    const end = findSolarTermPillars(koreaTimeToUtcMinutes(day.date, "23:59"), terms);
+    if (start && end && start.term !== end.term) {
+const yearNote = end.term.name === "입춘" ? `, 연주는 이전이면 ${pillarText(start.year)}, 이후면 ${pillarText(end.year)}` : "";
+      note += ` 이날 ${formatKoreaMinutes(end.term.minutes)}에 ${end.term.name} 절기가 시작되어 출생시간에 따라 결과가 달라집니다. 월주는 이전이면 ${pillarText(start.month)}, 이후면 ${pillarText(end.month)}${yearNote}입니다. 여기서는 낮 12시로 계산했습니다.`;
+    }
+  }
+
+  return {
+    ...day,
+    year_ganji: formatGanjiFull(current.year),
+    month_ganji: formatGanjiFull(current.month),
+    birth_minutes: birthMinutes,
+    current_term: current.term,
+    next_term: current.next,
+    solar_term_note: note,
+  };
+}
+
+function findSolarTermPillars(minutes, terms) {
+  const nextIndex = terms.findIndex((term) => term.minutes > minutes);
+  if (nextIndex < 1) return null;
+  const term = terms[nextIndex - 1];
+  // 소한(0)은 축월, 입춘(1)은 인월, ... 대설(11)은 자월. 소한은 아직 입춘 전이라 지난해 연주를 쓴다.
+  const sajuYear = term.order === 0 ? term.year - 1 : term.year;
+  const monthsFromIn = positiveModulo(term.order - 1, 12);
+  return {
+    term,
+    next: terms[nextIndex],
+    year: yearGanji(sajuYear),
+    month: gapjaAt((sajuYear - 1984) * 12 + 2 + monthsFromIn),
+  };
+}
+
+let jieTermsPromise;
+function loadJieTerms() {
+  jieTermsPromise ||= fetch("data/solar-terms.json")
+    .then((response) => {
+      if (!response.ok) throw new Error(`solar-terms ${response.status}`);
+      return response.json();
+    })
+    .then(({ names, years }) =>
+      Object.entries(years).flatMap(([year, moments]) => moments.map((minutes, order) => ({ year: Number(year), order, name: names[order], minutes }))),
+    )
+    .catch(() => {
+      jieTermsPromise = undefined;
+      return null;
+    });
+  return jieTermsPromise;
+}
+
+function koreaParts(minutes) {
+  return Object.fromEntries(koreaTimeFormat.formatToParts(new Date(minutes * 60000)).map((part) => [part.type, Number(part.value)]));
+}
+
+// 한국 표준시 변경(UTC+8:30 시기)과 서머타임을 반영해 출생 시각을 절기 시각과 같은 축으로 옮긴다.
+function koreaTimeToUtcMinutes(date, time) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const wall = Date.UTC(year, month - 1, day, hour, minute) / 60000;
+  let minutes = wall - 540;
+  for (let i = 0; i < 2; i += 1) {
+    const parts = koreaParts(minutes);
+    minutes += wall - Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) / 60000;
+  }
+  return minutes;
+}
+
+function formatKoreaMinutes(minutes) {
+  const { year, month, day, hour, minute } = koreaParts(minutes);
+  return `${year}년 ${month}월 ${day}일 ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+function formatGanjiFull(pillar) {
+  const stemHanja = "甲乙丙丁戊己庚辛壬癸"[stems.findIndex(([name]) => name === pillar.stem)];
+  const branchHanja = "子丑寅卯辰巳午未申酉戌亥"[branches.findIndex(([name]) => name === pillar.branch)];
+  return `${pillarText(pillar)}(${stemHanja}${branchHanja})`;
+}
+
+async function fetchCalendarDay(date, calendar = "양력", isLeap = false) {
+  const staticDay = await fetchStaticCalendarDay(date, calendar, isLeap);
   if (staticDay) return staticDay;
 
   const config = window.SUPABASE_CONFIG;
@@ -951,7 +1038,7 @@ async function fetchCalendarDay(date, calendar = "양력") {
   const [year, month, day] = String(date || "").split("-").map(Number);
   const filter =
     calendar === "음력"
-      ? `lunar_year=eq.${year}&lunar_month=eq.${month}&lunar_day=eq.${day}`
+      ? `lunar_year=eq.${year}&lunar_month=eq.${month}&lunar_day=eq.${day}&is_leap_month=eq.${isLeap}`
       : `date=eq.${encodeURIComponent(date)}`;
   const endpoint = `${config.url.replace(/\/$/, "")}/rest/v1/calendar_days?${filter}&select=*`;
 
@@ -967,7 +1054,7 @@ async function fetchCalendarDay(date, calendar = "양력") {
   }
 }
 
-async function fetchStaticCalendarDay(date, calendar = "양력") {
+async function fetchStaticCalendarDay(date, calendar = "양력", isLeap = false) {
   const year = Number(date?.slice(0, 4));
   if (!year) return null;
 
@@ -976,7 +1063,7 @@ async function fetchStaticCalendarDay(date, calendar = "양력") {
     const [inputYear, inputMonth, inputDay] = String(date || "").split("-").map(Number);
     const row =
       calendar === "음력"
-        ? rows.find((item) => item.ly === inputYear && item.lm === inputMonth && item.ld === inputDay)
+        ? rows.find((item) => item.ly === inputYear && item.lm === inputMonth && item.ld === inputDay && item.leap === isLeap)
         : rows.find((item) => item.date === date);
     if (!row) return null;
     return {
@@ -1167,19 +1254,21 @@ ${buildReportOutputInstructions("오늘의 운세 리포트")}
 성별: ${data.dailyGender}
 
 [사용자 만세력]
-음력: ${data.calendarDay.lunar_year}-${data.calendarDay.lunar_month}-${data.calendarDay.lunar_day}
+양력: ${data.calendarDay.date}
+음력: ${data.calendarDay.lunar_year}-${lunarMonthText(data.calendarDay)}-${data.calendarDay.lunar_day}
 연주: ${data.calendarDay.year_ganji}
 월주: ${data.calendarDay.month_ganji}
 일주: ${data.calendarDay.day_ganji}
 일간: ${dayMaster.stem}(${dayMaster.element}, ${dayMaster.yinyang})
+절기 기준: ${data.calendarDay.solar_term_note}
 
 [오늘 만세력]
-세차: ${data.todayCalendarDay?.year_ganji || "미상"}
-월건: ${data.todayCalendarDay?.month_ganji || "미상"}
+연주: ${data.todayCalendarDay?.year_ganji || "미상"}
+월주: ${data.todayCalendarDay?.month_ganji || "미상"}
 일진: ${data.todayCalendarDay?.day_ganji || "미상"}
 
 [작성 지시]
-- 사용자 일간과 오늘 일진/월건/세차의 관계를 보되, 원국 구조와 출생 이후 생애 전체 흐름, 대운 흐름, 현재 이후 주요 시기 위에서 오늘 운세를 해석하라.
+- 사용자 일간과 오늘 일진/월주/연주의 관계를 보되, 원국 구조와 출생 이후 생애 전체 흐름, 대운 흐름, 현재 이후 주요 시기 위에서 오늘 운세를 해석하라.
 - 관심 분야를 우선해서 풀이하라.
 - 출생시간이 미상이어도 답변을 회피하지 말 것. 시주가 없어 정확도가 제한된다고 밝힌 뒤, 제공된 연주/월주/일주와 오늘 일진 기준으로 가능한 범위에서 최대한 구체적으로 해석하라.
 - 사용자가 질문을 입력했다면 오늘 날짜만 보지 말고, 생애 전체 흐름과 현재 운의 흐름을 함께 연결해 유리한 점, 조심할 점, 실행 전 체크리스트를 별도 섹션으로 작성하라.`;
@@ -1226,7 +1315,7 @@ function formatTimestamp(date) {
 
 function formatCalendarSummary(day) {
   if (!day) return "만세력 조회값 없음";
-  return `음력 ${day.lunar_year}-${day.lunar_month}-${day.lunar_day}, 연주 ${day.year_ganji || "미상"}, 월주 ${day.month_ganji || "미상"}, 일주 ${day.day_ganji || "미상"}`;
+  return `양력 ${day.date}, 음력 ${day.lunar_year}-${lunarMonthText(day)}-${day.lunar_day}, 연주 ${day.year_ganji || "미상"}, 월주 ${day.month_ganji || "미상"}, 일주 ${day.day_ganji || "미상"} (${day.solar_term_note})`;
 }
 
 function renderNamingResult(data) {

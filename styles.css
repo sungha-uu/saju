@@ -411,6 +411,10 @@ button {
   background: rgba(255, 255, 255, 0.64);
 }
 
+.toggle-row[hidden] {
+  display: none;
+}
+
 .toggle-row input {
   width: 18px;
   height: 18px;
@@ -856,7 +860,7 @@ button {
 
   .dashboard {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .service-panel {
