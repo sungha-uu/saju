@@ -46,7 +46,7 @@ function judgeSyllable(syllable, entry, need, options) {
     double: isTarget && initialFits,
     initialHarmful: favor[voice.initialElement] < 0,
     vowelHarmful: favor[voice.vowelElement] < 0,
-    score: meaningScore + (options.initial ? (isTarget && initialFits ? 8 : initialFits ? 3 : 0) : 0) + (options.vowel && vowelFits ? 2 : 0),
+    score: meaningScore + (isTarget && initialFits ? (options.initial ? 8 : 4) : options.initial && initialFits ? 3 : 0) + (options.vowel && vowelFits ? 2 : 0),
   };
 }
 
@@ -94,7 +94,7 @@ export function recommendNames(hanja, need, surname, gender, givenOptions = {}, 
         combinations += 1;
         const score = pair[0].score + pair[1].score - a.order - b.order - order * 0.01;
         const item = { name, score, pair, grades };
-        found.set(name, [...(found.get(name) || []), item].sort((x, y) => y.score - x.score).slice(0, 3));
+        found.set(name, [...(found.get(name) || []), item].sort((x, y) => y.score - x.score).slice(0, 6));
       }
     }
   });
@@ -102,18 +102,30 @@ export function recommendNames(hanja, need, surname, gender, givenOptions = {}, 
   const ranked = [...found.values()].sort((x, y) => y[0].score - x[0].score);
   const names = spread(ranked.filter(([{ name }]) => !exclude.has(name)), limit).map(([best, ...others]) => ({
     ...describeName(best, surname, need, options),
-    others: others.map((item) => item.pair.map(({ entry }) => entry.char).join("")),
+    others: others.slice(0, 2).map((item) => item.pair.map(({ entry }) => entry.char).join("")),
   }));
   return { names, nameCount: found.size, combinations };
 }
 
 const mixSounds = () => nameSounds.남성.flatMap((name, index) => [name, nameSounds.여성[index]]).concat(nameSounds.여성.slice(nameSounds.남성.length)).filter(Boolean);
 
-// 같은 글자로 시작하는 이름이 줄지어 나오지 않게 첫 글자마다 두 개까지만 먼저 뽑는다.
+// 비슷한 이름이 줄지어 나오지 않게, 첫 글자와 한자마다 두 번까지만 먼저 뽑는다.
+// 한자가 이미 두 번 나왔으면 점수가 비슷한 다른 한자를 쓴다. 모자라면 남은 이름을 순서대로 채운다.
 function spread(ranked, limit) {
   const seen = {};
-  const front = ranked.filter(([{ name }]) => (seen[name[0]] = (seen[name[0]] || 0) + 1) <= 2);
-  return [...front, ...ranked.filter((item) => !front.includes(item))].slice(0, limit);
+  const front = [], rest = [];
+  for (const items of ranked) {
+    if (front.length >= limit) break;
+    const keys = ({ name, pair }) => [name[0], ...pair.map(({ entry }) => entry.char)];
+    const pick = items.find((item) => item.score >= items[0].score - 4 && keys(item).every((key) => (seen[key] || 0) < 2));
+    if (!pick) {
+      rest.push(items);
+      continue;
+    }
+    keys(pick).forEach((key) => (seen[key] = (seen[key] || 0) + 1));
+    front.push([pick, ...items.filter((item) => item !== pick)]);
+  }
+  return [...front, ...rest].slice(0, limit);
 }
 
 const kindText = { both: "부수와 뜻", radical: "부수", custom: "부수(유파에 따라 다름)", meaning: "뜻", mixed: "부수(뜻은 다른 오행)" };

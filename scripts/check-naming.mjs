@@ -42,6 +42,12 @@ for (const surname of ["김", "남궁"]) for (const basis of ["haerye", "unhae"]
   }
 }
 
+const varied = (await run({ service: "naming", input: { person: { birthDate: "2026-12-01", birthTime: "14:00" }, surname: { hangul: "김" } } })).result.names;
+const uses = {};
+varied.forEach(({ syllables }) => syllables.forEach((part) => (uses[part.hanja] = (uses[part.hanja] || 0) + 1)));
+assert.ok(varied.length === 12 && Math.max(...Object.values(uses)) <= 2);
+assert.ok(varied[0].syllables.some(({ fits }) => fits.double));
+
 const day = (amount) => new Date(Date.now() + 9 * 3600000 + amount * 86400000).toISOString().slice(0, 10);
 const birthday = async (input) => (await run({ service: "birthday", input: { surname: { hangul: "김" }, ...input } })).result;
 const plain = await birthday({ dueDate: day(120) });
