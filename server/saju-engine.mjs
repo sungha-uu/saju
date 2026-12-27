@@ -294,7 +294,7 @@ function describeSaju(app, analysis) {
     timing: Object.entries(reading.timing).map(([name, range]) => ({ name, good: app.timingLine(range.good), bad: app.timingLine(range.bad) })),
     changeYears: reading.changeYears,
     daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, levels: luck.levels, text: withHanja(luck.text) })) },
-    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, pillar, levels: luck.levels, text: withHanja(luck.text) })),
+    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, levels: luck.levels, text: withHanja(luck.text) })),
     lunarText: `음력 ${calendarDay.lunar_year}년 ${app.lunarMonthText(calendarDay)}월 ${calendarDay.lunar_day}일`,
     termNote: analysis.solarTermNote,
   };
@@ -377,7 +377,9 @@ const counselorTone = `
 
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `
-- "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션", "## 좋은 때와 조심할 때"를 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.`;
+- "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 인생 흐름", "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션"을 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.
+- "## 인생 흐름"은 [인생 흐름] 자료와 기준 문서의 "인생 흐름"을 따라 태어났을 때부터 나이 순서대로 죽 읊어 준다. 좋은 때와 조심할 때도 여기서 함께 말한다. "**지나온 길**", "**지금**", "**앞으로**"를 한 줄씩 따로 두어 세 토막으로 나누고, 그 아래에 때마다 "- " 목록 한 줄로 "**2012년, 스물넷 무렵**"처럼 때를 굵게 앞세워 한두 문장씩 쓴다. 지나온 길은 서너 때를 짚고 마지막에 실제와 얼마나 맞는지 떠올려 보라고 권한다. 앞으로는 두세 때를 짚는다.
+- "## 인생 흐름"이 있으므로 전체 길이는 3,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 나이는 언제나 만 나이로 쓴다.`;
 
 // 앱은 "**흙(土)이 하나**"처럼 글자 수를 말한 굵은 말을 누르면 내 글자를 펼쳐 근거를 보여 준다. 이 지시만 빼면 표시도 나오지 않는다.
 const evidenceNote = `
