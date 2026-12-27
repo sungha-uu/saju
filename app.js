@@ -869,15 +869,14 @@ function calculateDaewoon(data, yearPillar, monthPillar, unknownTime, luckContex
   const cycles = Array.from({ length: 8 }, (_, index) => {
     const step = forward === false ? -(index + 1) : index + 1;
     const pillar = gapjaAt(monthIndex + step);
-    const ageStart = start ? start.years + index * 10 : undefined;
     // 대운이 시작하는 해. 태어난 달에 시작까지의 달수를 더해 구한다. 화면의 나이는 세운과 같이 그해의 만 나이로 적는다.
     const yearStart = start ? data.calendarDay.solar_year + Math.floor((Number(data.calendarDay.date.slice(5, 7)) - 1 + start.totalMonths) / 12) + index * 10 : undefined;
-    const yearAge = yearStart - data.calendarDay.solar_year;
+    const ageStart = start ? yearStart - data.calendarDay.solar_year : undefined;
     const monthsFromStart = start ? monthsSinceBirth - (start.totalMonths + index * 120) : -1;
     return {
       ageStart,
       yearStart,
-      ageText: start ? `${yearAge}~${yearAge + 9}세` : `${index + 1}번째 대운`,
+      ageText: start ? `${ageStart}~${ageStart + 9}세` : `${index + 1}번째 대운`,
       isCurrent: monthsFromStart >= 0 && monthsFromStart < 120,
       pillar: pillarText(pillar),
       luck: judgePeriod(pillar, luckContext),
