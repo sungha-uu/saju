@@ -11,7 +11,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
-import { countHanja, findSurname, isBasis, loadHanja, recommendNames, relaxHints, surnameChoices } from "../naming/naming.js";
+import { checkName, countHanja, findSurname, isBasis, loadHanja, recommendNames, relaxHints, surnameChoices } from "../naming/naming.js";
+import { gradeInitials } from "../naming/rules.js";
 import { chooseBirthDays, safetyNotice, zones } from "../naming/birth-days.js";
 
 process.env.TZ = "Asia/Seoul";
@@ -19,7 +20,7 @@ process.env.TZ = "Asia/Seoul";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stemHanja = "甲乙丙丁戊己庚辛壬癸";
 const branchHanja = "子丑寅卯辰巳午未申酉戌亥";
-const services = ["saju", "compatibility", "daily", "naming", "birthday"];
+const services = ["saju", "compatibility", "daily", "naming", "namecheck", "birthday"];
 const relations = ["연인", "썸", "친구", "동료", "가족"];
 const focuses = ["전체", "연애", "일", "돈", "인간관계", "컨디션"];
 const zodiacs = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"];
@@ -165,15 +166,15 @@ function readNamingOptions(raw = {}) {
   return { initial: flag("initial"), vowel: flag("vowel"), strokes: flag("strokes"), rare: flag("rare"), basis };
 }
 
-function describeNaming(hanja, usefulGods, surname, gender, options, limit, exclude) {
-  const { names, nameCount, combinations } = recommendNames(hanja, usefulGods, surname, gender, options, limit, exclude);
-  return { names, nameCount, combinations, hints: nameCount < 5 ? relaxHints(hanja, usefulGods, surname, gender, options) : [] };
+function describeNaming(hanja, usefulGods, surname, gender, options, limit, extra) {
+  const { names, nameCount, combinations, exhausted } = recommendNames(hanja, usefulGods, surname, gender, options, limit, extra);
+  return { initials: gradeInitials(usefulGods, options.basis), names, nameCount, combinations, exhausted, hints: nameCount < 5 ? relaxHints(hanja, usefulGods, surname, gender, options) : [] };
 }
 
-const nameLines = ({ names }) => names.map((item) => `- ${item.name}(${item.hanja}): ${item.syllables.map((part) => `${part.hanja} ${part.words.join("·")} / 한자 ${part.element || "없음"} / 첫소리 ${part.initialElement}`).join(", ")}`).join("\n");
-const namingOptionText = (options) => ["한자의 부수와 뜻", options.initial && `첫소리(${options.basis === "haerye" ? "훈민정음 해례본" : "훈민정음운해"} 기준)`, options.vowel && "모음", options.strokes && "81수리 획수(원획)"].filter(Boolean).join(", ");
+const nameLines = ({ names }) => names.map((item) => `- ${item.name}(${item.hanja}): ${item.syllables.map((part) => `${part.hanja} ${part.words.join("·")} / 한자 ${part.element || "없음"} / 초성 ${part.initialElement}`).join(", ")}`).join("\n");
+const namingOptionText = (options) => ["한자의 부수와 뜻", options.initial && `초성(${options.basis === "haerye" ? "훈민정음 해례본" : "훈민정음운해"} 기준)`, options.vowel && "모음", options.strokes && "81수리 획수(원획)"].filter(Boolean).join(", ");
 
-async function calculateNaming(app, input) {
+async function readNamingCase(app, input) {
   const hanja = loadNamingData();
   const person = readPerson({ ...input.person, gender: input.person?.gender || "남성" }, "아기");
   const gender = choice(input.person?.gender, ["남성", "여성"], "");
@@ -181,15 +182,49 @@ async function calculateNaming(app, input) {
   const options = readNamingOptions(input.options);
   const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "아기"), ""));
   const { usefulGods } = analysis;
-  const naming = describeNaming(hanja, usefulGods, surname, gender, options, 12);
+  const base = {
+    surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
+    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent,
+    need: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
+    counts: countHanja(hanja, usefulGods, options.basis),
+  };
+  const head = `[사주]\n용신: ${usefulGods.yongshin}\n${usefulGods.reason}\n\n[작명 조건]\n${namingOptionText(options)}`;
+  return { hanja, gender, surname, options, usefulGods, base, head };
+}
+
+function readList(value, max, pattern, code, message) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > max || value.some((item) => typeof item !== "string" || !pattern.test(item))) throw new InputError(code, message);
+  return [...new Set(value)];
+}
+
+async function calculateNaming(app, input) {
+  const { hanja, gender, surname, options, usefulGods, base, head } = await readNamingCase(app, input);
+  const seed = input.seed ?? null;
+  if (seed !== null && !Number.isSafeInteger(seed)) throw new InputError("invalid_input", "선택한 값이 올바르지 않습니다.");
+  const exclude = new Set(readList(input.exclude, 1000, /^[가-힣]{1,2}$/, "invalid_input", "이미 본 이름의 형식이 올바르지 않습니다."));
+  const letters = readList(input.initials, 14, /^[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]$/, "initials", "초성은 ㄱ부터 ㅎ까지의 자음으로 골라 주세요.");
+  const naming = describeNaming(hanja, usefulGods, surname, gender, options, 12, { seed, exclude, letters });
   return {
-    result: {
-      surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
-      pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent,
-      need: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
-      counts: countHanja(hanja, usefulGods, options.basis), ...naming,
-    },
-    prompt: () => `아기 이름 후보를 비교해 주세요. 오락용 해석이며 이름이 운명을 정한다고 단정하지 마세요.\n\n[사주]\n용신: ${usefulGods.yongshin}\n${usefulGods.reason}\n\n[작명 조건]\n${namingOptionText(options)}\n\n[후보]\n${nameLines(naming)}\n\n각 후보의 뜻, 소리의 느낌, 성과의 어울림, 놀림받을 소지를 비교하고 세 개를 골라 이유를 써 주세요.`,
+    result: { ...base, ...naming },
+    prompt: () => `아기 이름 후보를 비교해 주세요. 오락용 해석이며 이름이 운명을 정한다고 단정하지 마세요.\n\n${head}\n\n[후보]\n${nameLines(naming)}\n\n각 후보의 뜻, 소리의 느낌, 성과의 어울림, 놀림받을 소지를 비교하고 세 개를 골라 이유를 써 주세요.`,
+  };
+}
+
+async function calculateNamecheck(app, input) {
+  const { hanja, gender, surname, options, usefulGods, base, head } = await readNamingCase(app, input);
+  const message = "이름은 성을 빼고 한글 한두 글자로, 20개까지 적어 주세요.";
+  const written = readList(input.givenNames, 20, /^[가-힣]{1,4}$/, "given_names", message);
+  // 성까지 붙여 적었으면 뗀다. 두 글자 이름의 첫 글자가 성과 같을 수 있으므로 세 글자부터 본다.
+  const names = [...new Set(written.map((name) => (name.length > 2 && name.startsWith(surname.hangul) ? name.slice(surname.hangul.length) : name)))];
+  if (!names.length || names.some((name) => name.length > 2)) throw new InputError("given_names", message);
+  const checks = names.map((name) => {
+    const check = checkName(hanja, usefulGods, surname, gender, name, options);
+    return { ...check, reasons: check.reasons.map(withHanja), names: check.names.map((item) => ({ ...item, reasons: item.reasons.map(withHanja) })) };
+  });
+  return {
+    result: { ...base, initials: gradeInitials(usefulGods, options.basis), checks },
+    prompt: () => `부모가 직접 적은 아기 이름을 봐 주세요. 오락용 해석이며 이름이 운명을 정한다고 단정하지 마세요.\n\n${head}\n\n[적은 이름]\n${checks.map((check) => `${check.given}: ${check.grade || "한자 없음"}\n${check.message || nameLines(check)}`).join("\n")}\n\n이름마다 어울리는 한자를 하나 골라 뜻과 소리의 느낌, 성과의 어울림을 설명하고, 아쉬운 이름은 어떻게 바꾸면 좋을지 써 주세요.`,
   };
 }
 
@@ -215,7 +250,7 @@ async function calculateBirthday(app, input) {
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();
   const days = best.map(({ date, weekday, weeks, days: extraDays, zone, times }) => {
-    const naming = describeNaming(hanja, times[0].analysis.usefulGods, surname, gender, options, 5, shown);
+    const naming = describeNaming(hanja, times[0].analysis.usefulGods, surname, gender, options, 5, { exclude: shown });
     naming.names.forEach(({ name }) => shown.add(name.slice(surname.hangul.length)));
     return { date, weekday, weeks, days: extraDays, zone, times: times.slice(0, 3).map(describeTime), naming };
   });
@@ -267,6 +302,7 @@ function describeSaju(app, analysis) {
 
 async function calculate(app, service, input) {
   if (service === "naming") return calculateNaming(app, input);
+  if (service === "namecheck") return calculateNamecheck(app, input);
   if (service === "birthday") return calculateBirthday(app, input);
   const question = text(input.question, 500);
   if (service === "saju") {
@@ -340,7 +376,7 @@ export async function run(request) {
   const app = loadApp();
   const { result, prompt } = await calculate(app, service, input);
   const webPrompt = prompt();
-  if (["naming", "birthday"].includes(service)) {
+  if (["naming", "namecheck", "birthday"].includes(service)) {
     return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(`${webPrompt}\n\n${appReportInstructions}`, ["reading-rules.md", "naming-rules.md"]) };
   }
   app.setReportInstructions(appReportInstructions);

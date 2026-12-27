@@ -22,8 +22,12 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 공통 입력
 
 - `surname`(필수): `{ "hangul": "김", "hanja": "金" }`. `hanja`를 비우면 가장 흔한 한자를 쓴다. 고를 수 있는 한자는 결과의 `surnameChoices`에 있다.
-- `options`(선택): `initial`(첫소리), `vowel`(모음), `strokes`(획수), `rare`(덜 쓰는 한자도 찾기)는 기본 `false`. `basis`는 `haerye`(기본, 해례본) 또는 `unhae`(작명소 방식).
+- `options`(선택): `initial`(초성), `vowel`(모음), `strokes`(획수), `rare`(덜 쓰는 한자도 찾기)는 기본 `false`. `basis`는 `haerye`(기본, 해례본) 또는 `unhae`(작명소 방식).
 
 `naming`: `person`의 `birthDate` 필수, `birthTime`·`gender`는 비워도 된다. 결과의 `names`는 최대 12개, `counts`는 조건별로 남는 한자 수, `nameCount`는 맞는 이름 소리 수, `hints`는 후보가 5개보다 적을 때 풀면 늘어나는 조건이다.
+
+`naming`의 선택 입력: `seed`(정수, 주면 무작위), `exclude`(이미 본 이름 소리, 최대 1000개), `initials`(이 초성이 하나라도 들어간 이름만, 예 `["ㅇ","ㅎ"]`). 결과의 `initials`는 `good`(용신)·`okay`(해롭지 않음)·`avoid`(피함)이고, 더 보여 줄 이름이 없으면 `names`가 비고 `exhausted`가 `true`다. 이름마다 `grade`가 붙는다.
+
+`namecheck`: `naming` 입력에 `givenNames`(성을 뺀 한글 한두 글자, 최대 20개)를 더한다. 결과의 `checks`는 적은 순서대로 `given`, `grade`(좋음·보통·아쉬움, 한자가 없으면 `null`), `reasons`, `names`(좋은 순 최대 5개, `grade`·`reasons` 포함), `alternatives`(한 글자만 바꿔 좋음이 되는 이름 소리), `message`(한자를 못 찾았을 때)다. 한 글자 이름은 `strokes`가 비고 `strokesGood`이 `null`이다.
 
 `birthday`: `dueDate` 필수(오늘 13일 전부터 300일 뒤까지). `gender`, `allHours`(밤·새벽 포함), `includeEarly`(의사가 37~38주로 정함), `includeLate`(의사와 41주를 상의함)는 선택. 결과의 `notice`는 항상 화면에 보여야 한다. `calendar`는 61일(`zone`, `score`; 견주지 않는 날은 `null`), `best`는 추천 다섯 날이며 날마다 `times`(좋은 시간 3개)와 `naming`(이름 5개)이 있다.

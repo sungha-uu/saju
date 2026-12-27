@@ -48,6 +48,35 @@ varied.forEach(({ syllables }) => syllables.forEach((part) => (uses[part.hanja] 
 assert.ok(varied.length === 12 && Math.max(...Object.values(uses)) <= 2);
 assert.ok(varied[0].syllables.some(({ fits }) => fits.double));
 
+const base = { person, surname: { hangul: "김" }, options: { initial: true } };
+const naming = async (extra) => (await run({ service: "naming", input: { ...base, ...extra } })).result;
+const first = await naming({ seed: 1 });
+assert.deepEqual(first.names, (await naming({ seed: 1 })).names);
+assert.notDeepEqual(first.names, (await naming({ seed: 2 })).names);
+assert.deepEqual(first.initials.good.map(({ letter }) => letter), ["ㅇ", "ㅎ"]);
+const seen = [];
+for (let seed = 0; ; seed += 1) {
+  const { names: next, exhausted, nameCount } = await naming({ seed, exclude: seen, initials: ["ㅎ"] });
+  if (exhausted) {
+    assert.ok(!next.length && seen.length === nameCount && seen.length > 30);
+    break;
+  }
+  for (const item of next) {
+    const given = item.name.slice(1);
+    assert.ok(!seen.includes(given) && item.syllables.some(({ initial }) => initial === "ㅎ") && item.syllables.some(({ fits }) => fits.double));
+    seen.push(given);
+  }
+}
+
+const check = await run({ service: "namecheck", input: { ...base, givenNames: ["하온", "김이현", "나라", "봄빛", "윤"] } });
+assert.doesNotMatch(JSON.stringify(check.result) + check.prompt, /undefined|NaN|\[object/);
+assert.deepEqual(check.result.checks.map(({ given }) => given), ["하온", "이현", "나라", "봄빛", "윤"]);
+for (const { grade, names: list, message, reasons } of check.result.checks) {
+  if (message) assert.ok(grade === null && !list.length);
+  else assert.ok(list.length && list[0].grade === grade && reasons.length);
+}
+assert.equal(check.result.checks[0].grade, "좋음");
+
 const day = (amount) => new Date(Date.now() + 9 * 3600000 + amount * 86400000).toISOString().slice(0, 10);
 const birthday = async (input) => (await run({ service: "birthday", input: { surname: { hangul: "김" }, ...input } })).result;
 const plain = await birthday({ dueDate: day(120) });
@@ -62,6 +91,9 @@ assert.ok(soon.best.every(({ date }) => date >= day(0)));
 const bad = [
   ["surname", { service: "naming", input: { person, surname: { hangul: "Kim" } } }],
   ["surname_hanja", { service: "naming", input: { person, surname: { hangul: "김", hanja: "Q" } } }],
+  ["given_names", { service: "namecheck", input: { ...base, givenNames: ["<b>"] } }],
+  ["given_names", { service: "namecheck", input: { ...base, givenNames: [] } }],
+  ["initials", { service: "naming", input: { ...base, initials: ["A"] } }],
   ["due_date", { service: "birthday", input: { dueDate: "2027-02-30", surname: { hangul: "김" } } }],
   ["due_date", { service: "birthday", input: { dueDate: "2020-01-01", surname: { hangul: "김" } } }],
 ];

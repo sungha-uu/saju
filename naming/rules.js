@@ -1,4 +1,4 @@
-// 작명 규칙: 자원오행, 첫소리 오행, 모음 오행, 81수리. 근거와 한계는 docs/naming-rules.md.
+// 작명 규칙: 자원오행, 초성 오행, 모음 오행, 81수리. 근거와 한계는 docs/naming-rules.md.
 // 유파마다 다르므로 한 표준처럼 합치지 않고 옵션으로 나눈다. 오락용이다.
 
 // 강희 부수 214개의 획수. 원획은 줄여 쓴 부수(氵 등)를 본래 부수(水)로 세므로 부수 획수 + 나머지 획수다.
@@ -70,6 +70,16 @@ export function sound(syllable, basis) {
   const initial = initials[Math.floor(code / 588)];
   const vowel = vowels[Math.floor((code % 588) / 28)];
   return { initial, vowel, initialElement: initialBases[basis].map[initial], vowelElement: vowelElements[vowel] ?? null };
+}
+
+// 용신에 맞는 초성(good), 해롭지 않은 초성(okay), 피할 초성(avoid)
+export function gradeInitials(need, basis) {
+  const groups = { good: [], okay: [], avoid: [] };
+  for (const letter of "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ") {
+    const element = initialBases[basis].map[letter];
+    groups[element === need.yongshin ? "good" : need.favor[element] < 0 ? "avoid" : "okay"].push({ letter, element });
+  }
+  return groups;
 }
 
 // 81수리에서 좋다고 보는 수. 유파마다 조금 다르며, 불교신문 2020-09 우학스님 글에 실린 목록을 쓴다.
