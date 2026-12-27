@@ -379,6 +379,11 @@ const counselorTone = `
 const sajuFields = `
 - "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션", "## 좋은 때와 조심할 때"를 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.`;
 
+// 앱은 "**흙(土)이 하나**"처럼 글자 수를 말한 굵은 말을 누르면 내 글자를 펼쳐 근거를 보여 준다. 이 지시만 빼면 표시도 나오지 않는다.
+const evidenceNote = `
+- 오행의 글자 수에서 나온 중요한 말 두세 곳에서는 그 개수를 짧게 말하고, 개수를 말한 어구만 굵게 쓴다. 오행은 이때 나무(木), 불(火), 흙(土), 쇠(金), 물(水)로 쓰고 바로 뒤에 개수를 붙인다. 예: "**흙(土)이 하나**뿐인데, 이 흙이 본인에게는 돈입니다.", "**쇠(金)가 하나도 없어** 맺고 끊는 일이 어렵습니다."
+- 개수는 직접 세지 말고 [글자 수]의 값만 쓴다. 한 어구에는 오행을 하나만 넣고, 같은 오행을 두 번 굵게 쓰지 않는다. 개수를 말하지 않는 문장에 억지로 붙이지 않으며, 무엇을 세었는지 따로 설명하지 않는다.`;
+
 export async function run(request) {
   if (!request || typeof request !== "object") throw new InputError("invalid_input", "입력 형식이 올바르지 않습니다.");
   const { service, input } = request;
@@ -390,7 +395,7 @@ export async function run(request) {
   if (["naming", "namecheck", "birthday"].includes(service)) {
     return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(`${webPrompt}\n\n${appReportInstructions}`, ["reading-rules.md", "naming-rules.md"]) };
   }
-  app.setReportInstructions(appReportInstructions + counselorTone + (service === "saju" ? sajuFields : ""));
+  app.setReportInstructions(appReportInstructions + counselorTone + (service === "saju" ? sajuFields + evidenceNote : ""));
   return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()) };
 }
 

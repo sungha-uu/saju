@@ -627,6 +627,22 @@ ${readingGroupOrder.map((group) => `${group} ${Math.round(analysis.strength.grou
 지지 중심 글자의 십성: ${seats.map((seat) => `${labels[seat]}지 ${mainTenGod(analysis, seat)}`).join(", ")}`;
 }
 
+// "흙이 딱 하나" 같은 말의 근거가 되도록 겉에 드러난 글자를 오행별로 세어 적는다.
+function letterCountPrompt(analysis) {
+  const seats = { year: "태어난 해", month: "태어난 달", day: "태어난 날", hour: "태어난 시" };
+  const letters = Object.entries(seats).filter(([seat]) => analysis.pillars[seat]).flatMap(([seat, label]) => {
+    const { stem, branch } = analysis.pillars[seat];
+    return [[`${label} 위 ${stem}`, stemInfo(stem).element], [`${label} 아래 ${branch}`, branchInfo(branch).element]];
+  });
+  const groupOf = (element) => readingTenGodGroups[getTenGod(analysis.dayMaster, { element, yinyang: analysis.dayMaster.yinyang })];
+  return `[글자 수] 사주의 ${letters.length === 8 ? "여덟" : "여섯"} 글자를 오행별로 센 값${letters.length === 8 ? "" : ". 태어난 시를 몰라 시의 두 글자는 빠짐"}
+${["목", "화", "토", "금", "수"].map((element) => {
+    const found = letters.filter(([, own]) => own === element).map(([text]) => text);
+    return `${element} ${found.length}개 (${found.join(", ") || "없음"}), 이 사람에게 ${groupOf(element)}`;
+  }).join("\n")}
+위의 오행 점수와 비율은 지장간까지 더한 값이라 글자 수와 다르다.`;
+}
+
 // 궁합과 오늘의 운세에서 한 사람의 원국과 운을 간추린다.
 function personDataPrompt(person) {
   if (!person.calendarDay || !person.birthDate) return "";
@@ -681,6 +697,8 @@ ${Object.entries(analysis.elementScore.raw).map(([key, value]) => `${key}: ${val
 
 [십성 분포]
 ${Object.entries(analysis.tenGodScore.raw).map(([key, value]) => `${key}: ${value}점 (${analysis.tenGodScore.percent[key]}%)`).join("\n")}
+
+${letterCountPrompt(analysis)}
 
 ${tenGodSummaryPrompt(analysis)}
 
