@@ -11,7 +11,7 @@ export const harnessPath = "docs/sayings-harness.md";
 
 const versionSection = /## 규칙 버전\n[\s\S]*?(?=\n## )/;
 const ruleFiles = ["docs/reading-rules.md", "reading.js", "reading-data.js", "reading-sayings.js"];
-const instructionNames = ["appReportInstructions", "counselorTone", "sajuFields", "evidenceNote"];
+const instructionNames = ["appReportInstructions", "masterVoice", "counselorTone", "sajuFields", "evidenceNote"];
 
 // AI에 넘길 때 쓴다. 버전 기록은 풀이 기준이 아니므로 뺀다.
 export function withoutVersionSection(doc) {
