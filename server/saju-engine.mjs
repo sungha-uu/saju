@@ -4,8 +4,9 @@
 //   echo '{"service":"saju","input":{...}}' | node server/saju-engine.mjs
 //
 // 표준 입력으로 JSON 한 개를 받아 표준 출력으로 JSON 한 개를 낸다. 네트워크와 외부 명령을 쓰지 않는다.
-// 성공: { ok: true, service, result, prompt, interpretPrompt }
+// 성공: { ok: true, service, result, prompt, interpretPrompt, rulesVersion }  (rulesVersion은 작명에는 없다)
 // 실패: { ok: false, code, message }  (입력 문제는 종료 코드 0, 내부 오류는 1)
+import { readRulesVersion, withoutVersionSection } from "./rules-version.mjs";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -357,7 +358,7 @@ const appReportInstructions = `출력 형식:
 - 누구나 읽을 수 있는 쉬운 말로 쓰되 오행, 용신, 대운, 세운 같은 말은 바꾸지 말고 뜻을 짧게 곁들인다. 오행은 목(木), 화(火), 토(土), 금(金), 수(水)로 쓴다. 전체 2,500자 안팎으로 쓴다.`;
 
 function buildInterpretPrompt(prompt, files = ["reading-rules.md", "sayings-harness.md"]) {
-  const docs = files.map((name) => `<rules file="${name}">\n${readFileSync(join(root, "docs", name), "utf8").trim()}\n</rules>`).join("\n\n");
+  const docs = files.map((name) => `<rules file="${name}">\n${withoutVersionSection(readFileSync(join(root, "docs", name), "utf8")).trim()}\n</rules>`).join("\n\n");
   return `${prompt}
 
 [풀이 기준 문서]
@@ -402,7 +403,9 @@ export async function run(request) {
     return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(`${webPrompt}\n\n${appReportInstructions}`, ["reading-rules.md", "naming-rules.md"]) };
   }
   app.setReportInstructions(appReportInstructions + counselorTone + (service === "saju" ? sajuFields + evidenceNote : ""));
-  return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()) };
+  // 서버는 rulesVersion을 해석 작업에 함께 저장해, 그 풀이가 실제로 받은 규칙의 버전을 돌려준다.
+  const { version, history } = readRulesVersion();
+  return { ok: true, service, result: { ...result, rules: { version, history } }, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()), rulesVersion: version };
 }
 
 async function main() {
