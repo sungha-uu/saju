@@ -627,6 +627,55 @@ ${readingGroupOrder.map((group) => `${group} ${Math.round(analysis.strength.grou
 지지 중심 글자의 십성: ${seats.map((seat) => `${labels[seat]}지 ${mainTenGod(analysis, seat)}`).join(", ")}`;
 }
 
+// 태어난 뒤부터 앞으로까지 대운마다 눈에 띄는 해를 골라 "인생 흐름"의 뼈대로 적는다. 어느 해를 짚을지는 여기서 정하고 AI는 말로 풀기만 한다.
+function lifeFlowPrompt(analysis) {
+  const { dayMaster, pillars, daewoon } = analysis;
+  if (daewoon.cycles[0].yearStart === undefined) return "";
+  const birthYear = analysis.calendarDay.solar_year;
+  const thisYear = new Date().getFullYear();
+  const seatNames = { year: "연지", month: "월지", day: "일지", hour: "시지" };
+  const weights = { month: 3, day: 3, year: 1, hour: 1 };
+
+  const describe = (year) => {
+    const pillar = yearGanji(year);
+    const age = year - birthYear;
+    const tenGod = getTenGod(dayMaster, stemInfo(pillar.stem));
+    const group = readingTenGodGroups[tenGod];
+    const clashes = Object.keys(weights).filter((seat) => pillars[seat] && branchClashes[pillars[seat].branch] === pillar.branch);
+    const changesCycle = daewoon.cycles.some((cycle) => cycle.yearStart === year);
+    const luck = judgePeriod(pillar, { ...analysis, dayMaster, pillars });
+    const isDoubled = luck.groups[0] === luck.groups[1];
+    const score = clashes.reduce((sum, seat) => sum + weights[seat], 0) + (isDoubled ? 2 : 0) + (changesCycle ? 2 : 0);
+    const notes = [
+      isDoubled ? `천간과 지지가 모두 ${group}` : `천간 ${tenGod}(${group})`,
+      clashes.length && `${clashes.map((seat) => seatNames[seat]).join(", ")}와 충`,
+      changesCycle && "대운이 바뀌는 해",
+      `전체운 ${luck.levels.전체운}`,
+    ].filter(Boolean);
+    return { year, score, text: `${year}년(만 ${age}세${year === thisYear ? ", 올해" : ""}) ${pillar.stem}${pillar.branch}. ${notes.join(", ")}` };
+  };
+  // 한 대운에서 점수가 높은 해 둘을 고른다. 바로 이어진 해는 하나만 고르고, 올해와 내년은 늘 넣는다.
+  const pickYears = (from, to) => {
+    const picked = [];
+    const years = Array.from({ length: Math.max(0, to - from) }, (_, index) => describe(from + index)).filter(({ year }) => year - birthYear >= 6);
+    for (const item of [...years].sort((a, b) => b.score - a.score || a.year - b.year)) {
+      if (picked.length < 2 && item.score >= 2 && picked.every(({ year }) => Math.abs(year - item.year) > 1)) picked.push(item);
+    }
+    years.filter(({ year }) => (year === thisYear || year === thisYear + 1) && !picked.some((item) => item.year === year)).forEach((item) => picked.push(item));
+    return picked.sort((a, b) => a.year - b.year);
+  };
+  const lines = daewoon.cycles.filter((cycle) => cycle.ageStart <= 80).map((cycle) => {
+    const [stem, branch] = cycle.pillar;
+    const gods = `천간 ${getTenGod(dayMaster, stemInfo(stem))}, 지지 ${getTenGod(dayMaster, stemInfo(branchInfo(branch).hidden[0]))}`;
+    const when = cycle.isCurrent ? `지금(이 대운의 ${thisYear - cycle.yearStart + 1}년째)` : cycle.yearStart > thisYear ? "앞으로" : "지나온 때";
+    const years = pickYears(cycle.yearStart, cycle.yearStart + 10);
+    return `${when}: 만 ${cycle.yearStart - birthYear}~${cycle.yearStart - birthYear + 9}세(${cycle.yearStart}~${cycle.yearStart + 9}년) ${cycle.pillar} 대운, ${gods}. ${levelsText(cycle.luck)}${years.map(({ text }) => `\n  - ${text}`).join("")}`;
+  });
+  return `[인생 흐름] 나이는 모두 만 나이(그해 생일이 지난 뒤)
+태어나서 ${daewoon.cycles[0].yearStart}년까지는 대운이 들기 전이라 태어난 달의 기운으로 본다.${thisYear < daewoon.cycles[0].yearStart ? " 지금이 이 때다." : ""}
+${lines.join("\n")}`;
+}
+
 // "흙이 딱 하나" 같은 말의 근거가 되도록 겉에 드러난 글자를 오행별로 세어 적는다.
 function letterCountPrompt(analysis) {
   const seats = { year: "태어난 해", month: "태어난 달", day: "태어난 날", hour: "태어난 시" };
@@ -671,6 +720,7 @@ ${buildReportOutputInstructions("사주 리포트")}
 - [앱의 풀이 판단]의 비유, 강약, 용신, 관운·가족·자리 풀이, 시기별 좋음/보통/주의 판단을 그대로 따르고 바꾸지 말 것. 이유와 생활 조언을 덧붙여 자세히 풀어 쓸 것.
 - 출생시간이 미상이어도 답변을 회피하지 말 것. 시주가 없어 정확도가 제한된다고 밝힌 뒤, 제공된 연주/월주/일주와 오행/십성/대운/세운 기준으로 가능한 범위에서 최대한 구체적으로 해석할 것.
 - 어린 시절, 성향, 건강/컨디션, 금전운, 직업운, 사업운, 배우자/관계운, 자식운, 대운/세운, 조심할 시기, 운이 트이는 시기를 충분히 길게 풀어쓸 것.
+- [인생 흐름]이 있으면 지나온 때, 지금, 앞으로를 나이 순서대로 짚을 것. 거기 적힌 해만 짚고 그 나이에 맞는 이야기로 풀되, 지난 일은 어떤 종류의 일이 일어나기 쉬운 때였는지로 말할 것.
 - 사용자가 별도 질문을 입력했다면, 사주 원국/대운/세운/앱의 풀이 판단에 근거해 별도 상담 답변을 작성할 것.
 - 질병 진단, 투자 확정, 합격/이직/사업 성공 보장처럼 단정적인 표현은 피하고 참고용으로 쓸 것.
 - 사주 용어를 쓸 때는 괄호나 짧은 문장으로 의미를 풀어 설명할 것.
@@ -718,8 +768,10 @@ ${buildReadingPrompt(analysis)}
 ${analysis.daewoon.note}
 ${analysis.daewoon.cycles.map((cycle) => `${cycle.ageText}${cycle.isCurrent ? "(현재)" : ""}: ${cycle.pillar} - ${levelsText(cycle.luck)}. ${cycle.luck.text}`).join("\n")}
 
+${lifeFlowPrompt(analysis)}
+
 [세운]
-${analysis.sewoon.map((year) => `${year.year}년(${year.age}세) ${year.pillar}: ${year.signals.join(", ")}. ${levelsText(year.luck)}. ${year.luck.text}`).join("\n")}
+${analysis.sewoon.map((year) => `${year.year}년(만 ${year.age}세) ${year.pillar}: ${year.signals.join(", ")}. ${levelsText(year.luck)}. ${year.luck.text}`).join("\n")}
 
 [사용자 질문 답변 지시]
 ${analysis.input.question ? `질문: ${analysis.input.question}
@@ -803,6 +855,8 @@ function calculateDaewoon(data, yearPillar, monthPillar, unknownTime, luckContex
     const monthsFromStart = start ? monthsSinceBirth - (start.totalMonths + index * 120) : -1;
     return {
       ageStart,
+      // 대운이 시작하는 해. 태어난 달에 시작까지의 달수를 더해 구한다.
+      yearStart: start ? data.calendarDay.solar_year + Math.floor((Number(data.calendarDay.date.slice(5, 7)) - 1 + start.totalMonths) / 12) + index * 10 : undefined,
       ageText: start ? `${ageStart}~${ageStart + 9}세` : `${index + 1}번째 대운`,
       isCurrent: monthsFromStart >= 0 && monthsFromStart < 120,
       pillar: pillarText(pillar),
@@ -840,7 +894,7 @@ function calculateSewoon(data, dayMaster, pillars, luckContext) {
     if (["정재", "편재"].includes(tenGod)) signals.push("재물/계약/거래 신호");
     if (["식신", "상관"].includes(tenGod)) signals.push("표현/성과/이직 검토 신호");
     if (clashTargets.length) signals.push(`${clashTargets.map(([seat, item]) => `${seat} ${item.branch}`).join(", ")}와 충: 변화 압력`);
-    return { year, age: year - birthYear + 1, pillar: `${pillar.stem}${pillar.branch}`, tenGod, signals, luck: judgePeriod(pillar, luckContext) };
+    return { year, age: year - birthYear, pillar: `${pillar.stem}${pillar.branch}`, tenGod, signals, luck: judgePeriod(pillar, luckContext) };
   });
 }
 
