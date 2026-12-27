@@ -404,8 +404,7 @@ export async function run(request) {
   }
   app.setReportInstructions(appReportInstructions + counselorTone + (service === "saju" ? sajuFields + evidenceNote : ""));
   // 서버는 rulesVersion을 해석 작업에 함께 저장해, 그 풀이가 실제로 받은 규칙의 버전을 돌려준다.
-  const { version, history } = readRulesVersion();
-  return { ok: true, service, result: { ...result, rules: { version, history } }, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()), rulesVersion: version };
+  return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()), rulesVersion: readRulesVersion().version };
 }
 
 async function main() {
