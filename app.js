@@ -647,7 +647,7 @@ function lifeFlowPrompt(analysis) {
     const isDoubled = luck.groups[0] === luck.groups[1];
     const score = clashes.reduce((sum, seat) => sum + weights[seat], 0) + (isDoubled ? 2 : 0) + (changesCycle ? 2 : 0);
     const notes = [
-      isDoubled ? `천간과 지지가 모두 ${group}` : `천간 ${tenGod}(${group}), 지지 ${luck.groups[1]}`,
+      isDoubled ? `천간 ${tenGod}, 천간과 지지가 모두 ${group}` : `천간 ${tenGod}(${group}), 지지 ${luck.groups[1]}`,
       clashes.length && `${clashes.map((seat) => seatNames[seat]).join(", ")}와 충`,
       changesCycle && "대운이 바뀌는 해",
       `전체운 ${luck.levels.전체운}`,
