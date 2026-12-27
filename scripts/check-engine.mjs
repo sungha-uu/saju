@@ -1,0 +1,32 @@
+// 서버용 엔진 점검: node scripts/check-engine.mjs
+import assert from "node:assert/strict";
+import { InputError, run } from "../server/saju-engine.mjs";
+
+const person = { name: "가나다", birthDate: "1990-05-15", birthTime: "14:30", gender: "남성" };
+const cases = [
+  ["saju", { person, question: "이직해도 될까요?" }],
+  ["saju", { person: { ...person, birthTime: "", calendar: "음력", leapMonth: true } }],
+  ["compatibility", { person, partner: { birthDate: "1992-03-01", gender: "여성", calendar: "음력" }, relation: "친구" }],
+  ["daily", { person, focus: "돈" }],
+  ["daily", { zodiac: "용" }],
+];
+for (const [service, input] of cases) {
+  const answer = await run({ service, input });
+  assert.ok(answer.ok);
+  assert.doesNotMatch(JSON.stringify(answer), /undefined|NaN|\[object/);
+  assert.match(answer.prompt, /HTML 문서/);
+  assert.doesNotMatch(answer.interpretPrompt, /HTML 문서를 별도 파일/);
+  assert.match(answer.interpretPrompt, /<rules file="sayings-harness.md">/);
+}
+const { result } = await run({ service: "saju", input: { person } });
+assert.deepEqual(result.pillars.map((pillar) => pillar.stem + pillar.branch), ["경오", "신사", "경진", "계미"]);
+
+const bad = [
+  ["date_not_found", { person: { ...person, birthDate: "2026-02-31" } }],
+  ["leap_month", { person: { ...person, calendar: "음력", leapMonth: true, birthDate: "1991-05-15" } }],
+  ["gender", { person: { ...person, gender: "" } }],
+  ["birth_date", { person: { ...person, birthDate: "../../etc" } }],
+  ["too_long", { person, question: "가".repeat(501) }],
+];
+for (const [code, input] of bad) await assert.rejects(run({ service: "saju", input }), (error) => error instanceof InputError && error.code === code);
+console.log(`엔진 점검 통과: 정상 ${cases.length}건, 입력 오류 ${bad.length}건`);
