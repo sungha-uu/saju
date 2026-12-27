@@ -11,6 +11,8 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 - 출력: `result`(화면용 값), `prompt`(웹 GPT용), `interpretPrompt`(서버의 Claude용)
 - 입력 오류는 `{ ok: false, code, message }`이고, `message`는 사용자에게 그대로 보여 줘도 되는 문장이다.
 
+요청이 이어지는 서버에서는 `node server/worker.mjs`를 켜 두고 한 줄에 `{"id","service","input"}` 하나씩 넣는다. 답도 한 줄씩 같은 `id`로 나온다.
+
 점검: `node scripts/check-engine.mjs`, 작명은 `node scripts/check-naming.mjs`
 
 ## 작명과 출산 날짜
