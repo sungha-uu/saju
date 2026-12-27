@@ -49,7 +49,7 @@ function loadApp() {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "analyzeSaju, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, lunarMonthText";
+  const exports = "analyzeSaju, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date, console, fetch: fetchLocal, window: {} },
@@ -343,9 +343,15 @@ async function calculate(app, service, input) {
     focus, question, zodiac, calendarDay: day, todayCalendarDay: today,
     dailyName: person?.name, dailyBirthDate: person?.birthDate, dailyBirthTime: person?.birthTime, dailyCalendar: person?.calendar, dailyGender: person?.gender,
   };
-  const pillarsOf = (item) => [["연주", item.year_ganji], ["월주", item.month_ganji], ["일진", item.day_ganji]].map(([label, value]) => describePillar(app, label, app.parsePillar(value)));
+  const flow = person && today && app.analyzeToday(app.analyzeSaju(toSajuData(person, day, "")), today, app.koreaParts(Math.floor(now.getTime() / 60000)));
+  // 화면에는 세 기둥이 각각 이 사람에게 무엇인지(meets)와 오늘 열두 시각의 좋고 나쁨(hours)을 함께 보낸다.
+  const pillarsOf = (item) => [["연주", item.year_ganji], ["월주", item.month_ganji], ["일진", item.day_ganji]].map(([label, value]) => {
+    const { letters, clashes, unions, levels } = flow?.pillars.find((pillar) => pillar.label === label) ?? {};
+    return { ...describePillar(app, label, app.parsePillar(value)), ...(letters && { meets: { letters, clashes, unions, levels } }) };
+  });
+  const hours = (flow?.hours ?? []).map(({ from, to, stem, branch, isPast, isNow, levels }) => ({ from, to, pillar: stem + branch, isPast, isNow, levels }));
   return {
-    result: { focus, zodiac, date: app.formatDate(now), today: today ? pillarsOf(today) : [], person: person && describePerson(app, person, day, "나") },
+    result: { focus, zodiac, date: app.formatDate(now), today: today ? pillarsOf(today) : [], signs: flow?.signs ?? [], lucky: flow?.lucky ?? null, hours, person: person && describePerson(app, person, day, "나") },
     prompt: () => app.buildDailyPrompt(data, Boolean(person)),
   };
 }
@@ -392,14 +398,27 @@ const taeroVoice = `
 - 자신은 "본좌", 상대는 "너"와 "네"로 부른다. "당신", "~님", "사용자"는 쓰지 않는다. 이름이 있으면 처음에 한 번만 이름만 부른다.
 - 존댓말을 쓰지 않는다. 무협지의 노고수처럼 "~이니라", "~느니라", "~로다", "~구나", "~거라", "~하였느니라", "~할 터이니"로 끝맺고, 같은 말끝을 세 번 이어 쓰지 않는다. 다른 지시와 기준 문서의 예문이 존댓말이어도 뜻만 가져와 이 말투로 바꾼다.
 - 말을 철저히 예스럽게 고른다. 직장은 "생업의 터", 사는 집은 "몸 누일 거처", 돈은 "재물", 이직은 "생업의 터를 옮기는 일"처럼 풀어 말한다. 다만 처음 나올 때 한 번은 "생업의 터(직장)"처럼 지금 말을 괄호로 붙이고, 연봉, 계약서, 병원처럼 틀리면 안 되는 말은 지금 쓰는 말 그대로 쓴다. 한 번 읽고 바로 알아듣게 쓰는 것이 멋보다 먼저다.
-- 태로선생은 아라비아 숫자와 알파벳을 모른다. 글 전체에 0~9, A~Z, "%", "~"를 하나도 쓰지 않고 모두 한글로 읽어 적는다. 값은 자료와 똑같아야 한다.
-  - 연도는 한글로 쓰고 괄호에 그해의 간지를 붙인다: "이천이십칠 년(정미년)에는". 간지는 자료의 세운에서 가져오고, 모르면 붙이지 않는다. 달은 "유월", "십일월"처럼 쓴다.
-  - 나이는 "스물여덟 살", 비율은 "이 할 삼 푼"(23%), 금액은 "삼백만 원", 구간은 "이천이십팔 년에서 이천삼십 년"처럼 쓴다.
-  - 인생 흐름의 줄은 숫자만 한글로 바꾸고 모양은 지킨다: "**만 스물두 살에서 서른한 살 (이천십 년에서 이천십구 년)**", "- **만 스물여덟 살 (이천십육 년, 병신년)** ". 영 살부터인 구간은 "**태어나서 여섯 살 (…)**"로 쓴다.
+- 숫자는 모두 아라비아 숫자로 쓴다: "2027년에는", "28세", "23%", "300만 원". "이천이십칠 년", "스물여덟 살"처럼 한글로 풀어 적지 않고, 연도 뒤에 "(정미년)" 같은 간지를 붙이지 않는다. 알파벳은 쓰지 않고 "에이아이"처럼 한글로 적는다.
 - 근엄하다가 살짝 체면을 구기는 익살을 글 전체에서 두 번만 넣는다. 한 번은 "한눈에 보기"나 "질문에 대한 답"의 끝, 한 번은 마지막 주제의 끝이다. 한 문장으로 짧게 하고 얼른 시치미를 뗀다. 흘러내리는 수염, 저린 다리, 소매에 묻은 먹 같은 데서 찾는다. 예: "흠흠, 수염이 잠시 바람에 날린 것이니 개의치 말거라." 예문을 그대로 쓰지 말고 매번 새로 짓는다. 태로선생의 나이나 정체는 어떤 식으로도 말하거나 암시하지 않고, 상대의 사주나 연도를 틀리게 말하는 익살은 하지 않는다. 컨디션, 조심할 일, 가족 이야기에는 익살을 섞지 않는다.
 - "허허", "어허", "어리석은지고"는 글 전체에서 서너 번만, 약한 점을 꾸짖을 때 쓰고 바로 어찌하면 되는지 일러 준다. 업신여기거나 겁을 주지 않는다. 엄한 척하지만 속은 따뜻하다.
 - 제목은 이렇게 바꿔 쓴다: "한눈에 보기"는 "한눈에 이르노라", "질문에 대한 답"은 "네 물음에 답하마", "이렇게 해 보세요"는 "본좌의 당부". 나머지 제목은 그대로 쓴다.`;
 const voices = { soro: soroVoice, taero: taeroVoice };
+
+// 오늘의 운세는 사주팔자 풀이와 달리 오늘 하루만 짧게 말한다. appReportInstructions와 counselorTone을 대신한다.
+const dailyInstructions = `출력 형식:
+- 휴대폰 앱 화면에 그대로 보여 줄 한국어 글이다. 첫 줄부터 바로 본문을 쓰고 인사말, 작업 설명, 코드블록, HTML, 표는 쓰지 않는다. 마크다운은 "## 제목", "- " 목록, **굵게**만 쓴다.
+- 제목은 이 순서로 하나도 빼지 않고 쓴다: "## 오늘 한마디", "## 일", "## 재물", "## 사람", "## 건강", "## 시간", "## 오늘 할 일", "## 오늘 하지 말 일". 질문이 있으면 "## 오늘 한마디" 바로 다음에 "## 질문에 대한 답"을 넣는다. 다른 지시에 나오는 "한눈에 보기"는 여기서 "오늘 한마디"이고 이름을 바꾸지 않는다.
+- "## 오늘 한마디"의 첫 줄은 띠별 운세처럼 스무 글자 안팎의 아주 짧은 한 문장이고, 그 줄만 통째로 굵게 쓴다. "오늘을 부르는 말"의 맨 앞 것으로 짓는다. 예: "**오늘은 귀인을 만나는 날입니다.**" 특별한 표시가 없으면 고른 날이라고 한다. "귀인", "재물이 든다" 같은 말은 자료에 있을 때만 쓴다.
+- 다음 줄에 두 문장을 붙인다. 오늘 일진의 두 글자를 날씨나 풍경에 빗대고, 그 기운이 이 사람에게 무엇이어서 어떤 하루인지 말한다. "오늘을 부르는 말"에 좋은 것과 조심할 것이 함께 있으면 둘 다 말한다. 타고난 사주를 비유하며 열지 않는다.
+- "## 일", "## 재물", "## 사람", "## 건강"은 한두 문장씩이다. 오늘 있을 법한 장면으로 말하고 바로 할 수 있는 것을 준다. 오늘 일진의 직장운, 금전운, 컨디션이 좋음이면 밀어도 된다고, 주의면 무엇을 덜어 낼지, 보통이면 평소대로 하라고 분명히 말한다. "## 사람"은 오늘의 십성과 충, 육합으로 말한다.
+- "## 시간"은 "- **13~15시** "처럼 시간만 굵게 쓴 목록이다. 자료의 좋은 때와 조심할 때를 한 줄씩, 무엇을 하거나 미루면 좋은지 붙인다. "뚜렷한 때 없음"이면 그렇다고 한 문장으로 말하고, "오늘 남은 시간이 없음"이면 오늘은 접고 쉬라고 말한다. 자료에 없는 시간은 권하지 않는다.
+- "## 오늘 할 일"과 "## 오늘 하지 말 일"은 하나씩, 오늘 안에 끝낼 수 있는 작고 분명한 행동으로 한 문장씩 쓴다.
+- "## 질문에 대한 답"은 오늘 하면 어떤지 결론부터 서너 문장으로 답한다. 오늘 하루로 가릴 수 없는 큰일이면 그렇다고 말하고, 오늘 해 둘 만한 것을 하나 준다.
+- 행운의 숫자는 화면에 따로 나오므로 글에 쓰지 않는다. 질문이 숫자를 물었을 때만 자료의 숫자로 답한다.
+- 전체 700자 안팎, 질문이 있으면 1,000자 안팎으로 짧게 쓴다. 같은 말을 여러 제목에서 되풀이하지 않는다.
+- 타고난 성격, 평생의 재물과 직업, 대운, 인생 흐름, 내년 이야기는 쓰지 않는다. 십성 같은 말을 쓰면 바로 쉬운 말로 풀고 강약, 용신, 희신, 기신이라는 말은 쓰지 않는다. 용신과 희신은 "반가운 기운", 기신은 "부담스러운 기운"으로 말한다.
+- 자기 이야기나 익살은 "## 오늘 한마디"의 끝에서 한 문장만 한다. 다른 데서는 하지 않는다.
+- 듣기 좋은 말만 하지 않는다. 조심할 날이면 조심할 날이라고 말하되 겁을 주지 않는다. 병, 합격, 투자 결과, 임신, 이혼은 예언하지 않는다.`;
 
 // 작명을 뺀 풀이는 상담가가 마주 앉아 해 주는 말처럼 쓴다. 자세한 기준은 docs/sayings-harness.md에 있다.
 const counselorTone = `
@@ -435,7 +454,7 @@ export async function run(request) {
   if (["naming", "namecheck", "birthday"].includes(service)) {
     return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(`${webPrompt}\n\n${appReportInstructions}${voice}`, ["reading-rules.md", "naming-rules.md"]) };
   }
-  app.setReportInstructions(appReportInstructions + voice + counselorTone + (service === "saju" ? sajuFields + evidenceNote : ""));
+  app.setReportInstructions(service === "daily" ? dailyInstructions + voice : appReportInstructions + voice + counselorTone + (service === "saju" ? sajuFields + evidenceNote : ""));
   // 서버는 rulesVersion을 해석 작업에 함께 저장해, 그 풀이가 실제로 받은 규칙의 버전을 돌려준다.
   return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()), rulesVersion: readRulesVersion().version };
 }

@@ -1277,19 +1277,89 @@ function renderDailyResult(data) {
   `;
 }
 
+// 천을귀인: 일간마다 귀인이 되는 지지
+const nobleBranches = { 갑: "축미", 무: "축미", 경: "축미", 을: "자신", 기: "자신", 병: "해유", 정: "해유", 신: "인오", 임: "사묘", 계: "사묘" };
+// 하도(河圖)에서 오행에 짝지은 숫자
+const elementNumbers = { 수: [1, 6], 화: [2, 7], 목: [3, 8], 금: [4, 9], 토: [5, 10] };
+
+// 오늘 하루를 띠별 운세처럼 한마디로 부르는 말. 일진과 사주의 계산에서 나온 것만 쓰고, 앞에 있을수록 먼저 말한다.
+function todaySigns(day, stem) {
+  const [upper] = day.letters;
+  const groups = day.letters.map(({ group }) => group);
+  const welcome = (group) => day.letters.some((letter) => letter.group === group && ["용신", "희신"].includes(letter.role));
+  const { 전체운, 금전운, 직장운, 컨디션 } = day.levels;
+  const near = (seats) => seats.filter((seat) => seat === "월지" || seat === "일지");
+  return [
+    nobleBranches[stem].includes(day.branch) && { name: "귀인을 만나는 날", good: true, reason: `일간 ${stem}에게 오늘의 지지 ${withParticle(day.branch, "이", "가")} 천을귀인입니다. 전통에서 도와주는 사람이 나타난다고 보는 글자입니다.` },
+    groups.includes("재성") && 금전운 === "좋음" && { name: "재물이 드는 날", good: true, reason: "오늘 재성, 곧 돈의 기운이 들어오고 금전운이 좋습니다." },
+    groups.includes("관성") && 직장운 === "좋음" && { name: "일이 인정받는 날", good: true, reason: "오늘 관성, 곧 직책과 책임의 기운이 들어오고 직장운이 좋습니다." },
+    welcome("식상") && { name: "재주가 빛나는 날", good: true, reason: "오늘 식상, 곧 재능과 표현의 기운이 반갑게 들어옵니다." },
+    welcome("인성") && { name: "배움이 붙는 날", good: true, reason: "오늘 인성, 곧 배움과 문서의 기운이 반갑게 들어옵니다." },
+    welcome("비겁") && { name: "내 편이 늘어나는 날", good: true, reason: "오늘 비겁, 곧 나와 동료의 기운이 반갑게 들어옵니다." },
+    near(day.unions).length > 0 && { name: "사람과 잘 맞는 날", good: true, reason: `오늘의 지지 ${withParticle(day.branch, "이", "가")} ${near(day.unions).join(", ")}와 육합으로 어울립니다.` },
+    upper.tenGod === "겁재" && 금전운 !== "좋음" && { name: "지갑을 닫을 날", good: false, reason: "오늘 천간이 겁재입니다. 전통에서 사람 때문에 돈이 나간다고 보는 기운입니다." },
+    upper.tenGod === "상관" && 전체운 === "주의" && { name: "말을 아낄 날", good: false, reason: "오늘 천간이 상관이고 전체운이 주의입니다. 전통에서 말이 어긋나기 쉽다고 보는 기운입니다." },
+    near(day.clashes).length > 0 && { name: "일정이 흔들리는 날", good: false, reason: `오늘의 지지 ${withParticle(day.branch, "이", "가")} ${near(day.clashes).join(", ")}와 충으로 부딪힙니다.` },
+    컨디션 === "주의" && { name: "무리하지 말 날", good: false, reason: "이미 많은 기운이 더 들어오거나 부딪혀 컨디션이 주의입니다." },
+  ].filter(Boolean);
+}
+
+// 반가운 오행 가운데 오늘의 일진에 없는 것을 숫자로 채운다. 모두 들어와 있으면 용신의 숫자를 쓴다.
+function luckyNumbers(day, usefulGods) {
+  const welcome = elementOrder.filter((element) => usefulGods.favor[element] > 0).sort((a, b) => usefulGods.favor[b] - usefulGods.favor[a] || (b === usefulGods.yongshin) - (a === usefulGods.yongshin));
+  const element = welcome.find((item) => day.letters.every((letter) => letter.element !== item)) || usefulGods.yongshin;
+  return { element, numbers: elementNumbers[element], role: element === usefulGods.yongshin ? "용신" : "희신" };
+}
+
+// 오늘, 이번 달, 올해의 기둥과 오늘의 열두 시각을 한 사람의 사주에 견준다. 오늘의 운세는 이 값만 근거로 말한다.
+function analyzeToday(analysis, todayDay, now) {
+  const { dayMaster, pillars, usefulGods } = analysis;
+  const seats = { year: "연지", month: "월지", day: "일지", hour: "시지" };
+  const roleOf = (element) => ({ [usefulGods.yongshin]: "용신", [usefulGods.heeshin]: "희신", [usefulGods.gishin]: "기신" })[element] || "";
+  const meet = (pillar) => {
+    const { levels, scores } = judgePeriod(pillar, analysis);
+    const [stem, branch] = [stemInfo(pillar.stem), stemInfo(branchInfo(pillar.branch).hidden[0])];
+    const seatsWith = (map) => Object.keys(seats).filter((seat) => pillars[seat] && map[pillars[seat].branch] === pillar.branch).map((seat) => seats[seat]);
+    const letter = (item) => ({ element: item.element, tenGod: getTenGod(dayMaster, item), group: readingTenGodGroups[getTenGod(dayMaster, item)], role: roleOf(item.element) });
+    return { ...pillar, letters: [letter(stem), letter(branch)], clashes: seatsWith(branchClashes), unions: seatsWith(readingCombinations), levels, score: scores.전체운 };
+  };
+  const today = [["일진", todayDay.day_ganji], ["월주", todayDay.month_ganji], ["연주", todayDay.year_ganji]].map(([label, ganji]) => ({ label, ...meet(parsePillar(ganji)) }));
+  const hours = branches.map(([branch], index) => {
+    const [from, to] = index ? [index * 2 - 1, index * 2 + 1] : [0, 1];
+    return { from, to, isPast: now.hour >= to, isNow: now.hour >= from && now.hour < to, ...meet(calculateHourPillar(today[0].stem, String(index * 2).padStart(2, "0"))) };
+  });
+  // 깨어 움직이는 7시부터 23시 사이에서, 아직 지나지 않은 때만 권하거나 말린다.
+  const awake = hours.filter(({ from, isPast }) => from >= 7 && !isPast);
+  const pick = (level, sign) => awake.filter(({ levels }) => levels.전체운 === level).sort((a, b) => sign * (b.score - a.score) || a.from - b.from).slice(0, 2).sort((a, b) => a.from - b.from);
+  return { pillars: today, signs: todaySigns(today[0], dayMaster.stem), lucky: luckyNumbers(today[0], usefulGods), hours, good: pick("좋음", 1), bad: pick("주의", -1), hasTimeLeft: awake.length > 0 };
+}
+
+function todayPrompt(today, now) {
+  const names = { 일진: "오늘", 월주: "이번 달", 연주: "올해" };
+  const letterText = ({ element, tenGod, group, role }) => `${element}, ${tenGod}(${group})${role ? `, ${role}` : ""}`;
+  const meetText = ({ clashes, unions }) => [clashes.length && `${clashes.join(", ")}와 충`, unions.length && `${unions.join(", ")}와 육합`].filter(Boolean).join(", ") || "원국과 충도 육합도 없음";
+  const slot = ({ from, to, stem, branch, letters }) => `${from}~${to}시(${stem}${branch}, 천간 ${letters[0].group}, 지지 ${letters[1].group})`;
+  const slots = (list) => list.map(slot).join(", ") || "뚜렷한 때 없음";
+  return `[오늘의 기운] 이 사람의 사주에 견준 값
+${today.pillars.map((pillar) => `${names[pillar.label]} ${pillar.stem}${pillar.branch}: 천간 ${letterText(pillar.letters[0])} / 지지 ${letterText(pillar.letters[1])} / ${meetText(pillar)} / ${levelsText(pillar)}`).join("\n")}
+오늘을 부르는 말: ${today.signs.map(({ name, reason }) => `${name} (${reason})`).join(" / ") || "특별한 표시가 없는 고른 날"}
+행운의 숫자: ${today.lucky.numbers.join(", ")} (${today.lucky.element}의 숫자)
+
+[오늘의 시간대] 지금은 ${now.hour}시 ${now.minute}분. 7시부터 23시 사이에서 아직 지나지 않은 때만 고름
+${today.hasTimeLeft ? `좋은 때: ${slots(today.good)}\n조심할 때: ${slots(today.bad)}` : "오늘 남은 시간이 없음"}`;
+}
+
 function buildDailyPrompt(data, hasPreciseInput) {
-  const today = new Date();
-  const todayText = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full" }).format(today);
+  const date = new Date();
+  const todayText = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeZone: "Asia/Seoul" }).format(date);
   const common = `너는 100년 경력의 명리학과 생활 상담에 능한 오늘의 운세 전문가다.
-아래 입력값을 바탕으로 한국어 오늘의 운세 리포트를 작성하라.
+아래 입력값을 바탕으로 한국어 오늘의 운세를 쓴다.
 
 ${buildReportOutputInstructions("오늘의 운세 리포트")}
 
 해석 규칙:
-- 결과는 제목, 요약 카드, 분야별 운세, 주의할 점, 오늘의 행동 가이드, 사용자 질문 답변으로 구성한다.
-- 정밀 오늘운세라도 오늘 하루만 고립해서 보지 말고, 기본적으로 원국과 생애 전체 흐름, 대운 흐름, 현재 이후 주요 시기 위에서 오늘의 흐름을 해석한다.
-- 사용자가 질문을 입력했다면 질문의 성격에 따라 생애 전체 흐름과 오늘의 운을 함께 연결해 답변한다.
-- 단정적인 예언, 투자/계약/건강 결과 보장, 질병 진단은 피하고 참고용으로 표현한다.
+- 오늘 하루만 말한다. 타고난 성격, 평생의 재물이나 직업, 대운, 지난 일, 내년 이야기는 쓰지 않는다. 그런 이야기는 사주팔자 풀이에서 따로 한다.
+- 단정적인 예언, 투자/계약/건강 결과 보장, 질병 진단은 하지 않는다.
 
 [공통 입력]
 오늘 날짜: ${todayText}
@@ -1304,37 +1374,31 @@ ${buildReportOutputInstructions("오늘의 운세 리포트")}
 
 [작성 지시]
 - 띠 운세는 정밀 사주풀이가 아니라 간편 참고 운세임을 먼저 밝혀라.
-- 오늘의 기분 흐름, 관계, 일/돈, 컨디션, 조심할 말과 행동을 짧지 않게 풀되, 띠 운세는 생애 전체를 정밀하게 판단할 수 없다는 한계를 함께 밝혀라.
+- 오늘의 기분 흐름, 관계, 일/돈, 컨디션, 조심할 말과 행동을 짧게 풀어라.
 - 사용자가 질문을 입력했다면 띠 운세 수준에서 답하되, 정밀 판단은 생년월일 기반 운세가 필요하다고 안내하라.`;
   }
 
+  const analysis = analyzeSaju({ nickname: data.dailyName, birthDate: data.dailyBirthDate, birthTime: data.dailyBirthTime, unknownTime: data.dailyUnknownTime, calendar: data.dailyCalendar, gender: data.dailyGender, calendarDay: data.calendarDay });
+  const { pillars, dayMaster, strength, usefulGods } = analysis;
+  const now = koreaParts(Math.floor(date.getTime() / 60000));
+
   return `${common}
 
-[정밀 오늘운세 입력]
+[사람]
 이름: ${data.dailyName || "사용자"}
-생년월일: ${data.dailyBirthDate} (${data.dailyCalendar || "양력"})
-출생시간: ${data.dailyUnknownTime === "true" || !data.dailyBirthTime ? "미상" : data.dailyBirthTime}
 성별: ${data.dailyGender}
+사주: 연주 ${pillarText(pillars.year)}, 월주 ${pillarText(pillars.month)}, 일주 ${pillarText(pillars.day)}, 시주 ${pillarText(pillars.hour)}
+일간: ${dayMaster.stem}(${dayMaster.element}, ${dayMaster.yinyang}), ${strength.label}
+용신 ${usefulGods.yongshin}, 희신 ${usefulGods.heeshin}, 기신 ${usefulGods.gishin}
 
-[사용자 만세력]
-양력: ${data.calendarDay.date}
-음력: ${data.calendarDay.lunar_year}-${lunarMonthText(data.calendarDay)}-${data.calendarDay.lunar_day}
-연주: ${data.calendarDay.year_ganji}
-월주: ${data.calendarDay.month_ganji}
-일주: ${data.calendarDay.day_ganji}
-${personDataPrompt({ nickname: data.dailyName, birthDate: data.dailyBirthDate, birthTime: data.dailyBirthTime, unknownTime: data.dailyUnknownTime, calendar: data.dailyCalendar, gender: data.dailyGender, calendarDay: data.calendarDay })}
-절기 기준: ${data.calendarDay.solar_term_note}
-
-[오늘 만세력]
-연주: ${data.todayCalendarDay?.year_ganji || "미상"}
-월주: ${data.todayCalendarDay?.month_ganji || "미상"}
-일진: ${data.todayCalendarDay?.day_ganji || "미상"}
+${data.todayCalendarDay ? todayPrompt(analyzeToday(analysis, data.todayCalendarDay, now), now) : "[오늘의 기운] 오늘의 일진을 찾지 못함"}
 
 [작성 지시]
-- 사용자 일간과 오늘 일진/월주/연주의 관계를 보되, 원국 구조와 출생 이후 생애 전체 흐름, 대운 흐름, 현재 이후 주요 시기 위에서 오늘 운세를 해석하라.
-- 관심 분야를 우선해서 풀이하라.
-- 출생시간이 미상이어도 답변을 회피하지 말 것. 시주가 없어 정확도가 제한된다고 밝힌 뒤, 제공된 연주/월주/일주와 오늘 일진 기준으로 가능한 범위에서 최대한 구체적으로 해석하라.
-- 사용자가 질문을 입력했다면 오늘 날짜만 보지 말고, 생애 전체 흐름과 현재 운의 흐름을 함께 연결해 유리한 점, 조심할 점, 실행 전 체크리스트를 별도 섹션으로 작성하라.`;
+- [오늘의 기운]과 [오늘의 시간대]의 값만 근거로 삼고 바꾸지 마라. 거기 없는 귀인, 충, 합, 숫자, 시간대는 만들지 마라.
+- 순서는 오늘 한마디, 질문에 대한 답(질문이 있을 때만), 일, 재물, 사람, 건강, 시간, 오늘 할 일 하나, 오늘 하지 말 일 하나다. 일, 재물, 사람, 건강은 한두 문장씩 짧게 쓴다.
+- 오늘의 일진이 중심이다. 이번 달과 올해는 오늘을 거들거나 누르는 배경으로만 한 번씩 말한다.
+- 질문에는 오늘 하면 어떤지로 답하라.
+- 출생시간을 몰라도 답변을 피하지 마라.`;
 }
 
 function buildReportOutputInstructions(reportType) {

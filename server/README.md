@@ -10,6 +10,7 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 - `person`: `name`, `birthDate`(YYYY-MM-DD), `birthTime`(HH:MM, 모르면 빈 값), `gender`, `calendar`(양력/음력), `leapMonth`
 - `voice`: `taero`(태로선생) 또는 `soro`(소로, 기본). 계산은 같고 풀이의 말투만 다르다. `saju`에서는 `person.name`이 두 글자에서 다섯 글자의 한글이면 이름 초성의 오행도 풀이 자료에 넣는다.
 - 출력: `result`(화면용 값), `prompt`(웹 GPT용), `interpretPrompt`(서버의 Claude용)
+- `daily`의 `result.today`는 연·월·일진이고, 사람을 넣으면 기둥마다 `meets`(`letters`: 천간·지지의 `element`, `tenGod`, `group`, `role`(용신·희신·기신 또는 빈 값), `clashes`, `unions`: 부딪히거나 어울리는 내 자리, `levels`)가 붙는다. `result.signs`(`name`, `good`, `reason`)는 오늘을 부르는 말, `result.lucky`(`element`, `numbers`, `role`)는 행운의 숫자다. `result.hours`는 오늘의 열두 시각(`from`, `to`, `pillar`, `isPast`, `isNow`, `levels`)이다.
 - 입력 오류는 `{ ok: false, code, message }`이고, `message`는 사용자에게 그대로 보여 줘도 되는 문장이다.
 
 요청이 이어지는 서버에서는 `node server/worker.mjs`를 켜 두고 한 줄에 `{"id","service","input"}` 하나씩 넣는다. 답도 한 줄씩 같은 `id`로 나온다.
@@ -23,7 +24,7 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 공통 입력
 
 - `surname`(필수): `{ "hangul": "김", "hanja": "金" }`. `hanja`를 비우면 가장 흔한 한자를 쓴다. 고를 수 있는 한자는 결과의 `surnameChoices`에 있다.
-- `options`(선택): `initial`(초성), `vowel`(모음), `strokes`(획수), `rare`(덜 쓰는 한자도 찾기)는 기본 `false`. `basis`는 `haerye`(기본, 해례본) 또는 `unhae`(작명소 방식).
+- `options`(선택): `initial`(초성), `vowel`(모음), `strokes`(획수), `rare`(덜 쓰는 한자도 찾기)는 기본 `false`. `basis`는 `unhae`(기본, 작명소 방식) 또는 `haerye`(해례본).
 
 `naming`: `person`의 `birthDate` 필수, `birthTime`·`gender`는 비워도 된다. 결과의 `names`는 최대 12개, `counts`는 조건별로 남는 한자 수, `nameCount`는 맞는 이름 소리 수, `hints`는 후보가 5개보다 적을 때 풀면 늘어나는 조건이다.
 

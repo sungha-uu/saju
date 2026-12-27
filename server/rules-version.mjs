@@ -11,7 +11,7 @@ export const harnessPath = "docs/sayings-harness.md";
 
 const versionSection = /## 규칙 버전\n[\s\S]*?(?=\n## )/;
 const ruleFiles = ["docs/reading-rules.md", "reading.js", "reading-data.js", "reading-sayings.js", "server/name-elements.mjs"];
-const instructionNames = ["appReportInstructions", "soroVoice", "taeroVoice", "counselorTone", "sajuFields", "evidenceNote", "nameNote"];
+const instructionNames = ["appReportInstructions", "soroVoice", "taeroVoice", "counselorTone", "sajuFields", "evidenceNote", "nameNote", "dailyInstructions"];
 
 // AI에 넘길 때 쓴다. 버전 기록은 풀이 기준이 아니므로 뺀다.
 export function withoutVersionSection(doc) {
@@ -33,9 +33,13 @@ export function rulesFingerprint() {
     if (text === undefined) throw new Error(`server/saju-engine.mjs에서 ${name}을 찾을 수 없습니다. 이름을 바꿨다면 server/rules-version.mjs도 고치세요.`);
     return text;
   });
-  const lifeFlow = read("app.js").match(/\nfunction lifeFlowPrompt\([\s\S]*?\n}\n/)?.[0];
-  if (!lifeFlow) throw new Error("app.js에서 lifeFlowPrompt를 찾을 수 없습니다. 이름을 바꿨다면 server/rules-version.mjs도 고치세요.");
-  const parts = [withoutVersionSection(read(harnessPath)), ...ruleFiles.map(read), ...instructions, lifeFlow];
+  const app = read("app.js");
+  const functions = ["lifeFlowPrompt", "todaySigns", "luckyNumbers", "analyzeToday", "todayPrompt", "buildDailyPrompt"].map((name) => {
+    const source = app.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n}\\n`))?.[0];
+    if (!source) throw new Error(`app.js에서 ${name}를 찾을 수 없습니다. 이름을 바꿨다면 server/rules-version.mjs도 고치세요.`);
+    return source;
+  });
+  const parts = [withoutVersionSection(read(harnessPath)), ...ruleFiles.map(read), ...instructions, ...functions];
   return createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 12);
 }
 

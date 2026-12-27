@@ -31,6 +31,15 @@ assert.match(lines, /^목: 이름의 가\. 이 사람에게 재성\. .+ → /m);
 assert.match(lines, /^화: 이름의 나, 다\. 이 사람에게 관성\. .+ → /m);
 assert.match(await named("하마"), /하\(ㅎ\) 토, 마\(ㅁ\) 수/);
 for (const name of ["", "Kim", "김", "가나다라마바"]) assert.equal(await named(name), undefined);
+// 오늘의 운세: 오늘 값만 넘기고 평생의 흐름은 넘기지 않는다.
+const daily = await run({ service: "daily", input: { person } });
+const { today, hours, lucky } = daily.result;
+assert.ok(today.length === 3 && today.every(({ meets }) => meets.letters.length === 2 && meets.levels.전체운));
+assert.ok(hours.length === 12 && hours.filter(({ isNow }) => isNow).length <= 1);
+assert.equal(lucky.numbers.length, 2);
+assert.match(daily.interpretPrompt, /\[오늘의 기운\][\s\S]+오늘을 부르는 말: [\s\S]+\[오늘의 시간대\]/);
+assert.doesNotMatch(daily.interpretPrompt.split("[풀이 기준 문서]")[0], /대운: |세운: |인생 흐름\]/);
+
 assert.equal(withHanja("수 기운(목)이 들어올 수 있습니다. 화가 부족합니다."), "수(水) 기운(木)이 들어올 수 있습니다. 화(火)가 부족합니다.");
 
 const bad = [
