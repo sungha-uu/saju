@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { rulesVersionProblems } from "../server/rules-version.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -16,7 +17,7 @@ const terms = Object.entries(years).flatMap(([year, moments]) => moments.map((mi
 
 const counts = Object.fromEntries(app.readingSayings.map(({ id }) => [id, { 남성: {}, 여성: {} }]));
 const totals = { 남성: 0, 여성: 0 };
-const problems = [];
+const problems = rulesVersionProblems();
 for (let year = 1940; year <= 2015; year += 3) {
   const rows = JSON.parse(read(`data/calendar/${year}.json`)).filter((_, index) => index % 7 === 0);
   rows.forEach((row, index) => {

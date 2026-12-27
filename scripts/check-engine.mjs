@@ -1,8 +1,11 @@
 // 서버용 엔진 점검: node scripts/check-engine.mjs
 import assert from "node:assert/strict";
+import { rulesVersionProblems } from "../server/rules-version.mjs";
 import { InputError, run, withHanja } from "../server/saju-engine.mjs";
 
 const person = { name: "가나다", birthDate: "1990-05-15", birthTime: "14:30", gender: "남성" };
+assert.deepEqual(rulesVersionProblems(), []);
+
 const cases = [
   ["saju", { person, question: "이직해도 될까요?" }],
   ["saju", { person: { ...person, birthTime: "", calendar: "음력", leapMonth: true } }],
