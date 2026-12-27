@@ -127,9 +127,18 @@ const toSajuData = (person, calendarDay, question) => ({
   calendarDay,
 });
 
+const elementHanja = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+// 화면에 보일 문구의 오행에 한자를 붙인다: "수 기운" → "수(水) 기운", "(목)" → "(木)". "할 수 있다"의 수는 건드리지 않는다.
+export function withHanja(value) {
+  return value
+    .replace(/\(([목화토금수])\)/g, (_, name) => `(${elementHanja[name]})`)
+    .replace(/(?<![가-힣])([목화토금수])(?= 기운|[이가을를에] )/g, (name) => `${name}(${elementHanja[name]})`);
+}
+
 function describeSaju(app, analysis) {
   const { reading, strength, usefulGods, daewoon, sewoon, calendarDay } = analysis;
-  const section = (title, body) => ({ title, paragraphs: [body].flat().filter(Boolean) });
+  const section = (title, body) => ({ title, paragraphs: [body].flat().filter(Boolean).map(withHanja) });
+  const god = usefulGods.yongshin;
   return {
     name: analysis.input.name,
     metaphor: reading.metaphor,
@@ -141,12 +150,12 @@ function describeSaju(app, analysis) {
     elements: analysis.elementScore.percent,
     tenGods: analysis.tenGodScore.percent,
     strength: { label: strength.label, support: strength.support },
-    usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: usefulGods.reason },
+    usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
     pattern: { name: analysis.pattern.name, reason: analysis.pattern.reason },
     sections: [
-      section("기운의 균형", reading.elementNotes),
-      section(`타고난 힘: ${strength.label}`, reading.strengthNote),
-      section("나에게 맞는 기운", reading.yongshinNote),
+      section("오행의 균형", reading.elementNotes),
+      section(`일간의 힘: ${strength.label}`, reading.strengthNote),
+      section(`용신: ${god}(${elementHanja[god]})`, reading.yongshinNote),
       section("금전", reading.money),
       section("일과 직장", [reading.work.text, reading.work.note]),
       section("컨디션", [...reading.body, "생활 습관 참고이며 건강 상태를 판단하는 내용이 아닙니다."]),
@@ -154,8 +163,8 @@ function describeSaju(app, analysis) {
     family: reading.family.map(({ title, text: body, note }) => section(title, [body, note])),
     timing: Object.entries(reading.timing).map(([name, range]) => ({ name, good: app.timingLine(range.good), bad: app.timingLine(range.bad) })),
     changeYears: reading.changeYears,
-    daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, levels: luck.levels, text: luck.text })) },
-    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, pillar, levels: luck.levels, text: luck.text })),
+    daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, levels: luck.levels, text: withHanja(luck.text) })) },
+    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, pillar, levels: luck.levels, text: withHanja(luck.text) })),
     lunarText: `음력 ${calendarDay.lunar_year}년 ${app.lunarMonthText(calendarDay)}월 ${calendarDay.lunar_day}일`,
     termNote: analysis.solarTermNote,
   };
@@ -211,7 +220,7 @@ const appReportInstructions = `출력 형식:
 - 첫 주제는 "## 한눈에 보기"로 하고 핵심을 세 문장 안에 정리한다.
 - 사용자 질문이 있으면 두 번째 주제를 "## 질문에 대한 답"으로 하고 결론부터 답한다.
 - 마지막 주제는 "## 이렇게 해 보세요"로 하고 바로 할 수 있는 행동을 세 가지 적는다.
-- 누구나 읽을 수 있는 쉬운 말로 쓰고, 전체 2,500자 안팎으로 쓴다.`;
+- 누구나 읽을 수 있는 쉬운 말로 쓰되 오행, 용신, 대운, 세운 같은 말은 바꾸지 말고 뜻을 짧게 곁들인다. 오행은 목(木), 화(火), 토(土), 금(金), 수(水)로 쓴다. 전체 2,500자 안팎으로 쓴다.`;
 
 function buildInterpretPrompt(prompt) {
   const docs = ["reading-rules.md", "sayings-harness.md"].map((name) => `<rules file="${name}">\n${readFileSync(join(root, "docs", name), "utf8").trim()}\n</rules>`).join("\n\n");

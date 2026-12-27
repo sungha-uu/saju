@@ -1,6 +1,6 @@
 // 서버용 엔진 점검: node scripts/check-engine.mjs
 import assert from "node:assert/strict";
-import { InputError, run } from "../server/saju-engine.mjs";
+import { InputError, run, withHanja } from "../server/saju-engine.mjs";
 
 const person = { name: "가나다", birthDate: "1990-05-15", birthTime: "14:30", gender: "남성" };
 const cases = [
@@ -20,6 +20,7 @@ for (const [service, input] of cases) {
 }
 const { result } = await run({ service: "saju", input: { person } });
 assert.deepEqual(result.pillars.map((pillar) => pillar.stem + pillar.branch), ["경오", "신사", "경진", "계미"]);
+assert.equal(withHanja("수 기운(목)이 들어올 수 있습니다. 화가 부족합니다."), "수(水) 기운(木)이 들어올 수 있습니다. 화(火)가 부족합니다.");
 
 const bad = [
   ["date_not_found", { person: { ...person, birthDate: "2026-02-31" } }],
