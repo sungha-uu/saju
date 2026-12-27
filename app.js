@@ -616,6 +616,31 @@ function renderSewoonSection(analysis) {
   `;
 }
 
+// 풀이 기준 문서의 조건을 AI가 짐작하지 않도록, 조건에 쓰이는 값을 계산해 적어 준다.
+function tenGodSummaryPrompt(analysis) {
+  const labels = { year: "연", month: "월", day: "일", hour: "시" };
+  const seats = Object.keys(labels).filter((seat) => analysis.pillars[seat]);
+  const stemGod = (seat) => getTenGod(analysis.dayMaster, stemInfo(analysis.pillars[seat].stem));
+  return `[십성 묶음] 비겁은 비견과 겁재, 식상은 식신과 상관, 재성은 편재와 정재, 관성은 편관과 정관, 인성은 편인과 정인의 합
+${readingGroupOrder.map((group) => `${group} ${Math.round(analysis.strength.groups[group])}%${isGroupVisible(analysis, group) ? "" : " (천간이나 지지의 중심 글자에 없음)"}`).join(", ")}
+천간의 십성: ${seats.filter((seat) => seat !== "day").map((seat) => `${labels[seat]}간 ${stemGod(seat)}`).join(", ")}
+지지 중심 글자의 십성: ${seats.map((seat) => `${labels[seat]}지 ${mainTenGod(analysis, seat)}`).join(", ")}`;
+}
+
+// 궁합과 오늘의 운세에서 한 사람의 원국과 운을 간추린다.
+function personDataPrompt(person) {
+  if (!person.calendarDay || !person.birthDate) return "";
+  const analysis = analyzeSaju(person);
+  const { usefulGods, strength, daewoon, sewoon } = analysis;
+  return `시주: ${pillarText(analysis.pillars.hour)}
+일간: ${analysis.dayMaster.stem}(${analysis.dayMaster.element}, ${analysis.dayMaster.yinyang}), ${strength.label} (일간을 돕는 기운 ${strength.support}%)
+오행: ${Object.entries(analysis.elementScore.percent).map(([name, percent]) => `${name} ${percent}%`).join(", ")}
+용신 ${usefulGods.yongshin}, 희신 ${usefulGods.heeshin}, 기신 ${usefulGods.gishin}
+${tenGodSummaryPrompt(analysis)}
+대운: ${daewoon.cycles.map((cycle) => `${cycle.ageText}${cycle.isCurrent ? "(현재)" : ""} ${cycle.pillar} ${levelsText(cycle.luck)}`).join(" / ")}
+세운: ${sewoon.slice(0, 5).map((year) => `${year.year}년 ${year.pillar} ${year.signals.join(", ")}. ${levelsText(year.luck)}`).join(" / ")}`;
+}
+
 function buildGptPrompt(analysis) {
   return `너는 100년 경력의 명리학 상담가이자 사주풀이 전문가다.
 고전 명리의 용어를 이해하기 쉽게 풀어 쓰되, 아래에 제공된 계산값을 벗어나 새로운 만세력 값이나 없는 데이터를 만들어내면 안 된다.
@@ -657,7 +682,9 @@ ${Object.entries(analysis.elementScore.raw).map(([key, value]) => `${key}: ${val
 [십성 분포]
 ${Object.entries(analysis.tenGodScore.raw).map(([key, value]) => `${key}: ${value}점 (${analysis.tenGodScore.percent[key]}%)`).join("\n")}
 
-[지장간]
+${tenGodSummaryPrompt(analysis)}
+
+[지장간] 맨 앞이 그 지지의 중심 글자
 ${analysis.hiddenStemReport.map((row) => `${row.label} ${row.branch}: ${row.hidden.map((item) => `${item.stem}/${item.tenGod}`).join(", ")}`).join("\n")}
 
 ${buildReadingPrompt(analysis)}
@@ -789,12 +816,12 @@ function calculateSewoon(data, dayMaster, pillars, luckContext) {
     const year = currentYear + index;
     const pillar = yearGanji(year);
     const tenGod = getTenGod(dayMaster, stemInfo(pillar.stem));
-    const clashTargets = [pillars.year, pillars.month, pillars.day, pillars.hour].filter(Boolean).filter((item) => branchClashes[item.branch] === pillar.branch);
+    const clashTargets = Object.entries({ 연지: pillars.year, 월지: pillars.month, 일지: pillars.day, 시지: pillars.hour }).filter(([, item]) => item && branchClashes[item.branch] === pillar.branch);
     const signals = [`천간 ${withParticle(pillar.stem, "은", "는")} ${tenGod}`];
     if (["정관", "편관"].includes(tenGod)) signals.push("관운/직장/책임 신호");
     if (["정재", "편재"].includes(tenGod)) signals.push("재물/계약/거래 신호");
     if (["식신", "상관"].includes(tenGod)) signals.push("표현/성과/이직 검토 신호");
-    if (clashTargets.length) signals.push(`${clashTargets.map((item) => item.branch).join(",")}지와 충: 변화 압력`);
+    if (clashTargets.length) signals.push(`${clashTargets.map(([seat, item]) => `${seat} ${item.branch}`).join(", ")}와 충: 변화 압력`);
     return { year, age: year - birthYear + 1, pillar: `${pillar.stem}${pillar.branch}`, tenGod, signals, luck: judgePeriod(pillar, luckContext) };
   });
 }
@@ -1116,6 +1143,7 @@ ${buildReportOutputInstructions("궁합 리포트")}
 출생시간: ${data.myUnknownTime === "true" || !data.myBirthTime ? "미상" : data.myBirthTime}
 성별: ${data.myGender || "미입력"}
 만세력: ${formatCalendarSummary(data.myCalendarDay)}
+${personDataPrompt({ nickname: data.myName, birthDate: data.myBirthDate, birthTime: data.myBirthTime, unknownTime: data.myUnknownTime, calendar: data.myCalendar, gender: data.myGender, calendarDay: data.myCalendarDay })}
 
 [상대방 정보]
 이름: ${data.theirName || "상대"}
@@ -1123,6 +1151,7 @@ ${buildReportOutputInstructions("궁합 리포트")}
 출생시간: ${data.theirUnknownTime === "true" || !data.theirBirthTime ? "미상" : data.theirBirthTime}
 성별: ${data.theirGender || "미입력"}
 만세력: ${formatCalendarSummary(data.theirCalendarDay)}
+${personDataPrompt({ nickname: data.theirName, birthDate: data.theirBirthDate, birthTime: data.theirBirthTime, unknownTime: data.theirUnknownTime, calendar: data.theirCalendar, gender: data.theirGender, calendarDay: data.theirCalendarDay })}
 
 [사용자 질문 답변 지시]
 ${data.question?.trim() ? `질문: ${data.question.trim()}
@@ -1188,7 +1217,6 @@ ${buildReportOutputInstructions("오늘의 운세 리포트")}
 - 사용자가 질문을 입력했다면 띠 운세 수준에서 답하되, 정밀 판단은 생년월일 기반 운세가 필요하다고 안내하라.`;
   }
 
-  const dayMaster = getDayMasterFromCalendar(data.calendarDay);
   return `${common}
 
 [정밀 오늘운세 입력]
@@ -1203,7 +1231,7 @@ ${buildReportOutputInstructions("오늘의 운세 리포트")}
 연주: ${data.calendarDay.year_ganji}
 월주: ${data.calendarDay.month_ganji}
 일주: ${data.calendarDay.day_ganji}
-일간: ${dayMaster.stem}(${dayMaster.element}, ${dayMaster.yinyang})
+${personDataPrompt({ nickname: data.dailyName, birthDate: data.dailyBirthDate, birthTime: data.dailyBirthTime, unknownTime: data.dailyUnknownTime, calendar: data.dailyCalendar, gender: data.dailyGender, calendarDay: data.calendarDay })}
 절기 기준: ${data.calendarDay.solar_term_note}
 
 [오늘 만세력]
@@ -1216,11 +1244,6 @@ ${buildReportOutputInstructions("오늘의 운세 리포트")}
 - 관심 분야를 우선해서 풀이하라.
 - 출생시간이 미상이어도 답변을 회피하지 말 것. 시주가 없어 정확도가 제한된다고 밝힌 뒤, 제공된 연주/월주/일주와 오늘 일진 기준으로 가능한 범위에서 최대한 구체적으로 해석하라.
 - 사용자가 질문을 입력했다면 오늘 날짜만 보지 말고, 생애 전체 흐름과 현재 운의 흐름을 함께 연결해 유리한 점, 조심할 점, 실행 전 체크리스트를 별도 섹션으로 작성하라.`;
-}
-
-function getDayMasterFromCalendar(day) {
-  const pillar = parsePillar(day?.day_ganji);
-  return stemInfo(pillar.stem);
 }
 
 function buildReportOutputInstructions(reportType) {
