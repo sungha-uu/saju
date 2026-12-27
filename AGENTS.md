@@ -4,7 +4,7 @@
 
 상담에서 들은 말을 풀이 규칙으로 추가할 때는 `docs/sayings-harness.md`의 순서를 따르고 `node scripts/check-sayings.mjs`로 점검한다. 저장소가 공개이므로 개인의 이름, 생년월일, 사주는 적지 않는다.
 
-성명 한자 오행 분석을 작업할 때는 `docs/name-five-elements-plan.md`를 기준으로 한다. 인명용 한자 여부와 전통 성명학 해석을 분리하고, 자원오행·음령오행·수리오행 등 유파별 규칙을 하나의 표준처럼 합치지 않는다.
+작명과 출산 날짜 고르기의 규칙은 `docs/naming-rules.md`를 따르고 `node scripts/check-naming.mjs`로 점검한다. 인명용 한자 자료(`data/private/`)는 공개 저장소에 올리지 않는다. 성명 한자 오행 분석을 작업할 때는 `docs/name-five-elements-plan.md`를 기준으로 한다. 인명용 한자 여부와 전통 성명학 해석을 분리하고, 자원오행·음령오행·수리오행 등 유파별 규칙을 하나의 표준처럼 합치지 않는다.
 
 ## `#마스터` 호출
 

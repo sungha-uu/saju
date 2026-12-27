@@ -11,4 +11,17 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 - 출력: `result`(화면용 값), `prompt`(웹 GPT용), `interpretPrompt`(서버의 Claude용)
 - 입력 오류는 `{ ok: false, code, message }`이고, `message`는 사용자에게 그대로 보여 줘도 되는 문장이다.
 
-점검: `node scripts/check-engine.mjs`
+점검: `node scripts/check-engine.mjs`, 작명은 `node scripts/check-naming.mjs`
+
+## 작명과 출산 날짜
+
+인명용 한자 자료가 필요하다. `data/private/naming-hanja.json`에 두거나 환경 변수 `SAJU_NAMING_DATA`에 절대 경로를 넣는다. 없으면 이 두 기능만 `naming_data` 오류를 내고 나머지는 그대로 된다. 기준은 `docs/naming-rules.md`.
+
+공통 입력
+
+- `surname`(필수): `{ "hangul": "김", "hanja": "金" }`. `hanja`를 비우면 가장 흔한 한자를 쓴다. 고를 수 있는 한자는 결과의 `surnameChoices`에 있다.
+- `options`(선택): `initial`(첫소리), `vowel`(모음), `strokes`(획수), `rare`(덜 쓰는 한자도 찾기)는 기본 `false`. `basis`는 `haerye`(기본, 해례본) 또는 `unhae`(작명소 방식).
+
+`naming`: `person`의 `birthDate` 필수, `birthTime`·`gender`는 비워도 된다. 결과의 `names`는 최대 12개, `counts`는 조건별로 남는 한자 수, `nameCount`는 맞는 이름 소리 수, `hints`는 후보가 5개보다 적을 때 풀면 늘어나는 조건이다.
+
+`birthday`: `dueDate` 필수(오늘 13일 전부터 300일 뒤까지). `gender`, `allHours`(밤·새벽 포함), `includeEarly`(의사가 37~38주로 정함), `includeLate`(의사와 41주를 상의함)는 선택. 결과의 `notice`는 항상 화면에 보여야 한다. `calendar`는 61일(`zone`, `score`; 견주지 않는 날은 `null`), `best`는 추천 다섯 날이며 날마다 `times`(좋은 시간 3개)와 `naming`(이름 5개)이 있다.

@@ -1,0 +1,63 @@
+// 작명·출산 날짜 점검: node scripts/check-naming.mjs  (data/private/naming-hanja.json 필요)
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { InputError, run } from "../server/saju-engine.mjs";
+import { sound, strokeGrades } from "../naming/rules.js";
+import { favoriteHanja, surnames } from "../naming/pool.js";
+import { loadHanja } from "../naming/naming.js";
+import { zoneOf } from "../naming/birth-days.js";
+
+const file = process.env.SAJU_NAMING_DATA || new URL("../data/private/naming-hanja.json", import.meta.url);
+if (!existsSync(file)) {
+  console.log("작명 자료가 없어 건너뜁니다.");
+  process.exit(0);
+}
+const hanja = loadHanja(JSON.parse(readFileSync(file, "utf8")).rows);
+const of = (char) => hanja.byChar.get(char);
+
+for (const [char, element, kind, strokes] of [["河", "수", "both", 9], ["林", "목", "both", 8], ["錫", "금", "both", 16], ["潤", "수", "both", 16], ["洙", "수", "both", 10], ["珍", "금", "both", 10], ["溫", "수", "mixed", 14], ["花", "목", "both", 10], ["俊", null, "none", 9]]) {
+  assert.deepEqual([of(char).element, of(char).kind, of(char).strokes], [element, kind, strokes], char);
+}
+assert.equal(sound("하", "haerye").initialElement, "수");
+assert.equal(sound("하", "unhae").initialElement, "토");
+assert.equal(sound("민", "haerye").vowelElement, null);
+assert.deepEqual(strokeGrades(6, 10, 5).map(({ value }) => value), [15, 16, 11, 21]);
+for (const [reading, chars] of Object.entries(favoriteHanja)) for (const char of chars) assert.ok(of(char)?.readings.includes(reading), `${reading} ${char}`);
+for (const [name, text] of Object.entries(surnames)) for (const char of text) assert.ok(of(char), `${name} ${char}`);
+assert.deepEqual([-22, -21, -8, -7, 0, 6, 7, 13, 14].map((offset) => zoneOf(offset).zone), ["preterm", "early", "early", "full", "full", "full", "late", "late", "over"]);
+
+let names = 0;
+const person = { birthDate: "2027-04-12", birthTime: "14:30", gender: "남성" };
+for (const surname of ["김", "남궁"]) for (const basis of ["haerye", "unhae"]) for (const bits of [0, 1, 2, 3, 4, 5, 6, 7]) for (const birthDate of ["2027-01-10", "2027-04-12", "2027-07-20", "2027-10-02"]) {
+  const options = { basis, initial: Boolean(bits & 1), vowel: Boolean(bits & 2), strokes: Boolean(bits & 4) };
+  const { result, prompt, interpretPrompt } = await run({ service: "naming", input: { person: { ...person, birthDate }, surname: { hangul: surname }, options } });
+  assert.doesNotMatch(JSON.stringify(result) + prompt, /undefined|NaN|\[object/);
+  assert.match(interpretPrompt, /naming-rules\.md/);
+  const { yongshin } = result.need;
+  for (const item of result.names) {
+    names += 1;
+    assert.ok(item.syllables.some(({ element }) => element === yongshin));
+    if (options.initial) assert.ok(item.syllables.some((part) => part.element === yongshin && part.initialElement === yongshin));
+    if (options.strokes) assert.ok(item.strokesGood);
+  }
+}
+
+const day = (amount) => new Date(Date.now() + 9 * 3600000 + amount * 86400000).toISOString().slice(0, 10);
+const birthday = async (input) => (await run({ service: "birthday", input: { surname: { hangul: "김" }, ...input } })).result;
+const plain = await birthday({ dueDate: day(120) });
+assert.equal(plain.calendar.length, 61);
+assert.ok(plain.best.length === 5 && plain.best.every(({ zone, times }) => zone === "full" && times.every(({ start }) => start >= "09:00" && start < "17:00")));
+assert.ok(plain.calendar.every(({ zone, score }) => zone === "full" || score === null));
+const wide = await birthday({ dueDate: day(120), includeEarly: true, includeLate: true, allHours: true, gender: "여성" });
+assert.ok(wide.calendar.every(({ zone, score }) => (["early", "full", "late"].includes(zone) ? score !== null : score === null)));
+const soon = await birthday({ dueDate: day(0) });
+assert.ok(soon.best.every(({ date }) => date >= day(0)));
+
+const bad = [
+  ["surname", { service: "naming", input: { person, surname: { hangul: "Kim" } } }],
+  ["surname_hanja", { service: "naming", input: { person, surname: { hangul: "김", hanja: "Q" } } }],
+  ["due_date", { service: "birthday", input: { dueDate: "2027-02-30", surname: { hangul: "김" } } }],
+  ["due_date", { service: "birthday", input: { dueDate: "2020-01-01", surname: { hangul: "김" } } }],
+];
+for (const [code, request] of bad) await assert.rejects(run(request), (error) => error instanceof InputError && error.code === code);
+console.log(`작명 점검 통과: 이름 ${names}개, 날짜 고르기 3건, 입력 오류 ${bad.length}건`);
