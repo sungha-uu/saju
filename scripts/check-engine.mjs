@@ -23,6 +23,14 @@ for (const [service, input] of cases) {
 }
 const { result } = await run({ service: "saju", input: { person } });
 assert.deepEqual(result.pillars.map((pillar) => pillar.stem + pillar.branch), ["경오", "신사", "경진", "계미"]);
+// 이름의 오행: 작명소가 널리 쓰는 초성 기준을 쓰고, 한글 이름이 아니면 이름을 풀이에 쓰지 않는다.
+const named = async (name) => (await run({ service: "saju", input: { person: { ...person, name } } })).interpretPrompt.match(/\[이름의 오행\][\s\S]*?(?=\n\n)/)?.[0];
+const lines = await named("가나 다");
+assert.match(lines, /가\(ㄱ\) 목, 나\(ㄴ\) 화, 다\(ㄷ\) 화/);
+assert.match(lines, /^목: 이름의 가\. 이 사람에게 재성\. .+ → /m);
+assert.match(lines, /^화: 이름의 나, 다\. 이 사람에게 관성\. .+ → /m);
+assert.match(await named("하마"), /하\(ㅎ\) 토, 마\(ㅁ\) 수/);
+for (const name of ["", "Kim", "김", "가나다라마바"]) assert.equal(await named(name), undefined);
 assert.equal(withHanja("수 기운(목)이 들어올 수 있습니다. 화가 부족합니다."), "수(水) 기운(木)이 들어올 수 있습니다. 화(火)가 부족합니다.");
 
 const bad = [

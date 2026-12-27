@@ -6,6 +6,7 @@
 // 표준 입력으로 JSON 한 개를 받아 표준 출력으로 JSON 한 개를 낸다. 네트워크와 외부 명령을 쓰지 않는다.
 // 성공: { ok: true, service, result, prompt, interpretPrompt, rulesVersion }  (rulesVersion은 작명에는 없다)
 // 실패: { ok: false, code, message }  (입력 문제는 종료 코드 0, 내부 오류는 1)
+import { nameElements, nameElementsPrompt } from "./name-elements.mjs";
 import { readRulesVersion, withoutVersionSection } from "./rules-version.mjs";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -309,7 +310,9 @@ async function calculate(app, service, input) {
   if (service === "saju") {
     const person = readPerson(input.person, "본인");
     const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "본인"), question));
-    return { result: describeSaju(app, analysis), prompt: () => app.buildGptPrompt(analysis) };
+    const result = describeSaju(app, analysis);
+    const named = nameElements(person.name.replace(/\s/g, ""), { pillars: result.pillars, dayElement: result.dayMaster.element, percent: result.elements, usefulGods: result.usefulGods });
+    return { result, prompt: () => app.buildGptPrompt(analysis) + (named ? nameElementsPrompt(named) + nameNote : "") };
   }
 
   if (service === "compatibility") {
@@ -346,6 +349,16 @@ async function calculate(app, service, input) {
     prompt: () => app.buildDailyPrompt(data, Boolean(person)),
   };
 }
+
+// 이름이 사주를 보완하는 말. 이름의 오행 자료와 함께 붙이므로 쓰던 AI에 넣는 프롬프트에도 들어간다.
+const nameNote = `
+
+[이름을 함께 보는 법]
+- 타고난 사주가 먼저다. 사주에서 나온 말을 그대로 한 다음, 그 기운이 문제가 되는 바로 그 대목에서 이름이 하는 일을 이어 말해 둘 다 들려준다. 예: "원래 사주에는 쇠가 없어 맺고 끊는 일이 어렵습니다. 그런데 이름에 쇠의 소리가 있어 그 빈자리를 얼마간 채워 줍니다. 그래서 마음먹은 일에는 뜻밖에 단호해질 수 있습니다."
+- "모자란 기운을 보완"이나 "반기는 기운을 보탬"인 오행은 그 십성이 뜻하는 분야(비겁은 나와 동료, 식상은 재능과 표현, 재성은 돈, 관성은 직장과 책임, 인성은 배움과 뒷받침)에서 한 번씩 말한다. "넘치거나 반기지 않는 기운을 더함"도 빼지 않고 한 번 말하며, 무엇을 덜어 내면 좋을지 붙인다. "빈자리는 채우지만 반기지 않는 기운"은 채워 주는 것과 부담이 되는 것을 함께 말한다. 이름 이야기는 글 전체에서 두세 곳이면 충분하고 따로 제목을 만들지 않는다.
+- 모두 "달라지는 것 없음"이면 "이름은 타고난 기운을 그대로 이어 준다"는 뜻으로 한 문장만 말한다.
+- 이름은 거드는 것이다. "얼마간", "조금"처럼 말하고, 사주의 강약, 용신, 해마다의 좋고 나쁨을 이름 때문에 바꾸지 않는다.
+- 초성의 소리만 본다. 이름의 뜻, 한자, 획수를 짐작하지 않고, 이름이 나쁘다거나 개명하라고 하지 않는다. 이름에 있는 오행의 개수는 굵게 쓰지 않는다.`;
 
 // 서버의 AI가 바로 앱에 보여 줄 글을 쓰게 하는 지시. 웹 GPT용 지시(HTML 파일 만들기)를 대신한다.
 const appReportInstructions = `출력 형식:

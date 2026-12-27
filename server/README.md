@@ -8,6 +8,7 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 
 - `service`: `saju`, `compatibility`(`partner`, `relation` 추가), `daily`(`focus` 추가)
 - `person`: `name`, `birthDate`(YYYY-MM-DD), `birthTime`(HH:MM, 모르면 빈 값), `gender`, `calendar`(양력/음력), `leapMonth`
+- `voice`: `taero`(태로선생) 또는 `soro`(소로, 기본). 계산은 같고 풀이의 말투만 다르다. `saju`에서는 `person.name`이 두 글자에서 다섯 글자의 한글이면 이름 초성의 오행도 풀이 자료에 넣는다.
 - 출력: `result`(화면용 값), `prompt`(웹 GPT용), `interpretPrompt`(서버의 Claude용)
 - 입력 오류는 `{ ok: false, code, message }`이고, `message`는 사용자에게 그대로 보여 줘도 되는 문장이다.
 
