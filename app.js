@@ -647,33 +647,51 @@ function lifeFlowPrompt(analysis) {
     const isDoubled = luck.groups[0] === luck.groups[1];
     const score = clashes.reduce((sum, seat) => sum + weights[seat], 0) + (isDoubled ? 2 : 0) + (changesCycle ? 2 : 0);
     const notes = [
-      isDoubled ? `천간과 지지가 모두 ${group}` : `천간 ${tenGod}(${group})`,
+      isDoubled ? `천간과 지지가 모두 ${group}` : `천간 ${tenGod}(${group}), 지지 ${luck.groups[1]}`,
       clashes.length && `${clashes.map((seat) => seatNames[seat]).join(", ")}와 충`,
       changesCycle && "대운이 바뀌는 해",
       `전체운 ${luck.levels.전체운}`,
     ].filter(Boolean);
-    return { year, score, text: `${year}년(만 ${age}세${year === thisYear ? ", 올해" : ""}) ${pillar.stem}${pillar.branch}. ${notes.join(", ")}` };
+    return { year, score, text: `만 ${age}세(${year}년) ${pillar.stem}${pillar.branch}. ${notes.join(", ")}` };
   };
-  // 한 대운에서 점수가 높은 해 둘을 고른다. 바로 이어진 해는 하나만 고르고, 올해와 내년은 늘 넣는다.
-  const pickYears = (from, to) => {
-    const picked = [];
-    const years = Array.from({ length: Math.max(0, to - from) }, (_, index) => describe(from + index)).filter(({ year }) => year - birthYear >= 6);
-    for (const item of [...years].sort((a, b) => b.score - a.score || a.year - b.year)) {
-      if (picked.length < 2 && item.score >= 2 && picked.every(({ year }) => Math.abs(year - item.year) > 1)) picked.push(item);
+  const cycles = daewoon.cycles.filter((cycle) => cycle.ageStart <= 80);
+  const monthStem = `${pillars.month.stem}${pillars.month.branch}`;
+  // 첫 대운 전도 한 구간으로 보고 월주를 쓴다. 나이는 짚는 해와 같이 연도 차이로 센다.
+  const spans = [
+    cycles[0].yearStart > birthYear && { from: birthYear, to: cycles[0].yearStart - 1, pillar: monthStem, name: "첫 대운 전, 월주", isNow: thisYear < cycles[0].yearStart },
+    ...cycles.map((cycle) => ({ from: cycle.yearStart, to: cycle.yearStart + 9, pillar: cycle.pillar, name: "대운", luck: cycle.luck, isNow: thisYear >= cycle.yearStart && thisYear <= cycle.yearStart + 9 })),
+  ].filter(Boolean);
+  const byScore = (a, b) => b.score - a.score || a.year - b.year;
+  const yearsOf = ({ from, to }) => Array.from({ length: to - from + 1 }, (_, index) => describe(from + index)).filter(({ year }) => year > birthYear);
+  // 구간마다 4점 이상인 해를 둘까지 고르고, 지나온 때에 둘이 안 되면 3점인 해로 채운다.
+  // 바로 이어진 해는 점수가 높은 하나만 남긴다.
+  const picked = [];
+  const pick = (items, limit) => {
+    let count = 0;
+    for (const item of items.sort(byScore)) {
+      if (count < limit && picked.every(({ year }) => Math.abs(year - item.year) > 1)) {
+        picked.push(item);
+        count += 1;
+      }
     }
-    years.filter(({ year }) => (year === thisYear || year === thisYear + 1) && !picked.some((item) => item.year === year)).forEach((item) => picked.push(item));
-    return picked.sort((a, b) => a.year - b.year);
   };
-  const lines = daewoon.cycles.filter((cycle) => cycle.ageStart <= 80).map((cycle) => {
-    const [stem, branch] = cycle.pillar;
-    const gods = `천간 ${getTenGod(dayMaster, stemInfo(stem))}, 지지 ${getTenGod(dayMaster, stemInfo(branchInfo(branch).hidden[0]))}`;
-    const when = cycle.isCurrent ? `지금(이 대운의 ${thisYear - cycle.yearStart + 1}년째)` : cycle.yearStart > thisYear ? "앞으로" : "지나온 때";
-    const years = pickYears(cycle.yearStart, cycle.yearStart + 10);
-    return `${when}: 만 ${cycle.yearStart - birthYear}~${cycle.yearStart - birthYear + 9}세(${cycle.yearStart}~${cycle.yearStart + 9}년) ${cycle.pillar} 대운, ${gods}. ${levelsText(cycle.luck)}${years.map(({ text }) => `\n  - ${text}`).join("")}`;
+  spans.forEach((span) => pick(yearsOf(span).filter(({ score }) => score >= 4), 2));
+  const pastCount = picked.filter(({ year }) => year < thisYear).length;
+  pick(spans.flatMap(yearsOf).filter(({ year, score }) => year < thisYear && score === 3), 2 - pastCount);
+
+  const lines = spans.map((span) => {
+    const [stem, branch] = span.pillar;
+    const groups = [stemInfo(stem), stemInfo(branchInfo(branch).hidden[0])].map((item) => readingTenGodGroups[getTenGod(dayMaster, item)]);
+    const luck = span.luck || judgePeriod({ stem, branch }, { ...analysis, dayMaster, pillars });
+    const when = span.isNow ? `지금, 이 구간의 ${thisYear - span.from + 1}년째` : span.from > thisYear ? "앞으로" : "지나온 때";
+    const years = picked.filter(({ year }) => year >= span.from && year <= span.to).sort((a, b) => a.year - b.year);
+    return `- 만 ${span.from - birthYear}~${span.to - birthYear}세(${span.from}~${span.to}년), ${when}. ${span.pillar} ${span.name}, 천간 ${groups[0]}, 지지 ${groups[1]}. 전체운 ${luck.levels.전체운}${years.map(({ text }) => `\n  - 콕 집을 나이: ${text}`).join("")}`;
   });
   return `[인생 흐름] 나이는 모두 만 나이(그해 생일이 지난 뒤)
-태어나서 ${daewoon.cycles[0].yearStart}년까지는 대운이 들기 전이라 태어난 달의 기운으로 본다.${thisYear < daewoon.cycles[0].yearStart ? " 지금이 이 때다." : ""}
-${lines.join("\n")}`;
+${lines.join("\n")}
+올해와 내년은 특별한 나이로 고른 것이 아니라 지금을 말할 때 쓰는 값이다.
+올해: ${describe(thisYear).text}
+내년: ${describe(thisYear + 1).text}`;
 }
 
 // "흙이 딱 하나" 같은 말의 근거가 되도록 겉에 드러난 글자를 오행별로 세어 적는다.
@@ -720,7 +738,7 @@ ${buildReportOutputInstructions("사주 리포트")}
 - [앱의 풀이 판단]의 비유, 강약, 용신, 관운·가족·자리 풀이, 시기별 좋음/보통/주의 판단을 그대로 따르고 바꾸지 말 것. 이유와 생활 조언을 덧붙여 자세히 풀어 쓸 것.
 - 출생시간이 미상이어도 답변을 회피하지 말 것. 시주가 없어 정확도가 제한된다고 밝힌 뒤, 제공된 연주/월주/일주와 오행/십성/대운/세운 기준으로 가능한 범위에서 최대한 구체적으로 해석할 것.
 - 어린 시절, 성향, 건강/컨디션, 금전운, 직업운, 사업운, 배우자/관계운, 자식운, 대운/세운, 조심할 시기, 운이 트이는 시기를 충분히 길게 풀어쓸 것.
-- [인생 흐름]이 있으면 지나온 때, 지금, 앞으로를 나이 순서대로 짚을 것. 거기 적힌 해만 짚고 그 나이에 맞는 이야기로 풀되, 지난 일은 어떤 종류의 일이 일어나기 쉬운 때였는지로 말할 것.
+- [인생 흐름]이 있으면 지나온 때, 지금, 앞으로를 나이 순서대로 짚을 것. 구간의 흐름을 먼저 말하고 거기 적힌 나이만 콕 집어 짚고 그 나이에 맞는 이야기로 풀되, 지난 일은 어떤 종류의 일이 일어나기 쉬운 때였는지로 말할 것.
 - 사용자가 별도 질문을 입력했다면, 사주 원국/대운/세운/앱의 풀이 판단에 근거해 별도 상담 답변을 작성할 것.
 - 질병 진단, 투자 확정, 합격/이직/사업 성공 보장처럼 단정적인 표현은 피하고 참고용으로 쓸 것.
 - 사주 용어를 쓸 때는 괄호나 짧은 문장으로 의미를 풀어 설명할 것.
