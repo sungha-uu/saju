@@ -14,7 +14,7 @@ GitHub Pages에서 바로 반영되는 파일은 브라우저가 읽는 정적 �
 
 - `index.html`
 - `styles.css`
-- `app.js`, `reading.js`, `reading-data.js`
+- `app.js`, `reading.js`, `reading-data.js`, `reading-sayings.js`
 - `data/calendar/*.json`
 - `data/solar-terms.json`
 

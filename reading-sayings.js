@@ -1,0 +1,133 @@
+// 상담에서 흔히 듣는 말을 사주 데이터로 되짚은 규칙. 항목 설명과 추가 방법은 docs/sayings-harness.md.
+// 항목마다 judge(analysis)가 { key, text }를 돌려준다. key는 판정 이름이고 scripts/check-sayings.mjs가 이 이름으로 집계한다.
+
+const sayingSeats = {
+  비겁: "친구처럼 대등한 사이를 바라며, 서로 고집이 부딪히지 않게 각자의 영역을 두는 것이 좋습니다.",
+  식상: "챙겨 주고 표현하는 사이를 바라며, 잔소리로 들리지 않게 말의 양을 조절하면 좋습니다.",
+  재성: "생활과 살림을 함께 꾸리는 현실적인 사이를 바랍니다.",
+  관성: "서로 예의와 책임을 지키는 사이를 바라며, 긴장을 풀 시간이 필요합니다.",
+};
+
+function mainTenGod(analysis, seat) {
+  const pillar = analysis.pillars[seat];
+  return pillar ? getTenGod(analysis.dayMaster, stemInfo(branchInfo(pillar.branch).hidden[0])) : null;
+}
+
+// 천간이나 지지의 중심 글자에 그 기운이 드러나 있는지 본다. 지장간 곁다리에만 있으면 드러나지 않은 것으로 친다.
+function isGroupVisible(analysis, group) {
+  return Object.entries(analysis.pillars).some(([seat, pillar]) => {
+    if (!pillar) return false;
+    const stemGroup = seat === "day" ? null : readingTenGodGroups[getTenGod(analysis.dayMaster, stemInfo(pillar.stem))];
+    return stemGroup === group || readingTenGodGroups[mainTenGod(analysis, seat)] === group;
+  });
+}
+
+function groupPresence(analysis, group) {
+  const percent = analysis.strength.groups[group];
+  if (percent >= 25) return "강함";
+  return percent <= 8 && !isGroupVisible(analysis, group) ? "약함" : "보통";
+}
+
+const sayingJobs = [
+  { key: "연구개발", groups: ["인성", "식상"], min: [25, 10], text: "배우는 힘과 만들어 내는 힘이 함께 있어 연구, 개발, 기획처럼 파고들어 결과물을 내는 일이 맞습니다." },
+  { key: "조직관리", groups: ["관성", "인성"], min: [20, 20], text: "책임과 배움이 이어져 공직, 관리, 자격이 필요한 일이 맞습니다." },
+  { key: "제작판매", groups: ["식상", "재성"], min: [20, 15], text: "만든 것을 돈으로 바꾸는 흐름이 있어 제작, 영업, 자기 사업이 맞습니다." },
+  { key: "경영재무", groups: ["재성", "관성"], min: [20, 20], text: "돈과 책임을 함께 다루는 힘이 있어 경영, 재무, 운영 관리가 맞습니다." },
+];
+
+const readingSayings = [
+  {
+    id: "official-luck",
+    title: "관운(직책·조직)",
+    judge(analysis) {
+      const key = groupPresence(analysis, "관성");
+      const text = {
+        약함: "직책과 조직을 뜻하는 관성이 겉으로 드러나지 않습니다. 흔히 관운이 약하다고 하는 모습입니다. 직장을 못 다닌다는 뜻이 아니라, 자리보다 전문성과 자율성으로 인정받는 쪽이 맞는다고 봅니다.",
+        보통: "직책과 조직을 뜻하는 관성이 무난하게 있습니다. 맡은 역할이 분명할 때 힘을 냅니다.",
+        강함: "직책과 조직을 뜻하는 관성이 강합니다. 책임 있는 자리와 인연이 있지만 부담도 함께 커지기 쉽습니다.",
+      }[key];
+      return { key, text };
+    },
+  },
+  {
+    id: "parents",
+    title: "부모",
+    judge(analysis) {
+      const { tenGodScore, strength } = analysis;
+      const motherSeat = ["month", "day"].some((seat) => mainTenGod(analysis, seat) === "정인");
+      if (strength.groups.인성 >= 25 && tenGodScore.percent.정인 > tenGodScore.percent.편인 && motherSeat) {
+        return { key: "어머니 영향 큼", text: "어머니를 뜻하는 정인이 크고 중심 자리에 있습니다. 어머니의 영향이 크고 부모를 마음에 두는 편으로 보아, 효자·효녀라는 말을 듣기 쉬운 모습입니다." };
+      }
+      if (strength.groups.인성 >= 25) return { key: "보살핌 큼", text: "보살핌을 뜻하는 인성이 큽니다. 어른이나 스승의 도움을 받는 일이 많고 그만큼 기대도 받는 편으로 봅니다." };
+      if (groupPresence(analysis, "인성") === "약함") return { key: "일찍 자립", text: "보살핌을 뜻하는 인성이 드러나지 않습니다. 부모와 사이가 나쁘다는 뜻이 아니라, 일찍부터 스스로 해결하려는 편으로 봅니다." };
+      return { key: "무난", text: "부모를 뜻하는 기운이 한쪽으로 치우치지 않아 무난한 사이로 봅니다." };
+    },
+  },
+  {
+    id: "spouse-seat",
+    title: "배우자 자리(안방)",
+    judge(analysis) {
+      const tenGod = mainTenGod(analysis, "day");
+      const group = readingTenGodGroups[tenGod];
+      if (tenGod === "정인") return { key: "어머니", text: "배우자 자리에 어머니를 뜻하는 정인이 있습니다. 흔히 안방에 어머니가 자리 잡았다고 하는 모습입니다. 배우자에게 편안한 보살핌을 바라기 쉬우니, 부모와 부부 사이의 선을 분명히 하면 좋습니다." };
+      if (tenGod === "편인") return { key: "보살핌", text: "배우자 자리에 보살핌과 생각을 뜻하는 편인이 있습니다. 이해받기를 바라면서도 혼자 있는 시간이 필요한 편입니다." };
+      const star = analysis.input.gender === "여성" ? "관성" : "재성";
+      const own = group === star ? "배우자를 뜻하는 기운이 제자리에 있습니다. " : "";
+      return { key: group, text: `${own}배우자 자리에 ${readingGroups[group].name}이 있습니다. ${sayingSeats[group]}` };
+    },
+  },
+  {
+    id: "job-type",
+    title: "맞는 일",
+    judge(analysis) {
+      const { groups } = analysis.strength;
+      const match = sayingJobs
+        .filter((job) => job.groups.every((group, index) => groups[group] >= job.min[index]))
+        .sort((a, b) => b.groups.reduce((sum, group) => sum + groups[group], 0) - a.groups.reduce((sum, group) => sum + groups[group], 0))[0];
+      if (match) return { key: match.key, text: match.text };
+      const top = [...readingGroupOrder].sort((a, b) => groups[b] - groups[a])[0];
+      return { key: `${top} 중심`, text: readingWorkStyle[top] };
+    },
+  },
+  {
+    id: "children",
+    title: "자녀",
+    needsHour: true,
+    judge(analysis) {
+      const star = analysis.input.gender === "여성" ? "식상" : "관성";
+      const presence = groupPresence(analysis, star);
+      const lines = {
+        약함: `자녀를 뜻하는 ${star}이 드러나지 않습니다. 자녀가 없다는 뜻이 아니라, 자녀 일에 크게 매이지 않고 저마다의 길을 존중하는 편으로 봅니다.`,
+        보통: `자녀를 뜻하는 ${star}이 무난하게 있어 적당한 거리에서 챙기는 편으로 봅니다.`,
+        강함: `자녀를 뜻하는 ${star}이 강해 자녀에게 마음과 힘을 많이 쓰는 편으로 봅니다.`,
+      };
+      const seat = mainTenGod(analysis, "hour");
+      const seatText = seat ? ` 자녀 자리인 태어난 시에는 ${readingGroups[readingTenGodGroups[seat]].name}이 있습니다.` : "";
+      return { key: presence, text: lines[presence] + seatText };
+    },
+  },
+];
+
+// 시를 모르면 열두 시를 모두 넣어 판정이 얼마나 유지되는지 센다.
+function countStableHours(analysis, saying, key) {
+  return branches.filter((_, index) => {
+    const hour = calculateHourPillar(analysis.pillars.day.stem, `${String(index * 2).padStart(2, "0")}:00`);
+    const pillars = { ...analysis.pillars, hour };
+    const tenGodScore = calculateTenGodScore(analysis.dayMaster, pillars);
+    const strength = judgeStrength(analysis.dayMaster, tenGodScore);
+    return saying.judge({ ...analysis, pillars, tenGodScore, strength }).key === key;
+  }).length;
+}
+
+function buildSayings(analysis) {
+  return readingSayings.map((saying) => {
+    const { key, text } = saying.judge(analysis);
+    let note = "";
+    if (!analysis.pillars.hour) {
+      const stable = countStableHours(analysis, saying, key);
+      if (saying.needsHour) note = "태어난 시가 자녀 자리라 시를 모르면 절반만 볼 수 있습니다.";
+      if (stable < 12) note += `${note ? " " : ""}태어난 시에 따라 달라질 수 있습니다. 열두 시 가운데 ${stable}개에서 같은 결과입니다.`;
+    }
+    return { id: saying.id, title: saying.title, key, text, note };
+  });
+}

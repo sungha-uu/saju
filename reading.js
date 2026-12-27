@@ -174,7 +174,7 @@ function buildReading(analysis) {
 
   const wealth = strength.groups.재성;
   const moneyKey = strength.label === "중화" || (wealth > 10 && wealth < 25) ? "normal" : `${strength.label === "신강" ? "strong" : "weak"}${wealth >= 25 ? "Rich" : "Poor"}`;
-  const workGroup = [...readingGroupOrder].sort((a, b) => strength.groups[b] - strength.groups[a])[0];
+  const sayings = buildSayings(analysis);
 
   const cycles = daewoon.cycles.map((cycle, index) => ({ ...cycle, index }));
   const years = sewoon.map((year, index) => ({ ...year, index }));
@@ -193,7 +193,8 @@ function buildReading(analysis) {
     elementNotes: elementNotes.length ? elementNotes : ["다섯 기운이 크게 넘치거나 모자라지 않고 고른 편입니다."],
     yongshinNote: `${usefulGods.yongshin} 기운이 들어올 때 잘 풀리는 사주로 봅니다. 생활에서는 ${readingElements[usefulGods.yongshin].help}이 도움이 됩니다.`,
     money: readingMoneyStyle[moneyKey],
-    work: readingWorkStyle[workGroup],
+    work: sayings.find((item) => item.id === "job-type"),
+    family: sayings.filter((item) => item.id !== "job-type"),
     body: bodyNote.length ? bodyNote : ["기운이 고른 편이라 지금의 생활 리듬을 지키는 것이 가장 좋습니다."],
     timing: Object.fromEntries(["전체운", "금전운", "직장운", "컨디션"].map((name) => [name, describe(name)])),
     changeYears: joinRanges(years.filter((year) => year.luck.hasClash), (a, b) => (a === b ? `${a.year}년` : `${a.year}~${b.year}년`)),
@@ -218,8 +219,13 @@ function renderReadingSection(analysis) {
       ${block(`타고난 힘: ${analysis.strength.label}`, reading.strengthNote)}
       ${block("나에게 맞는 기운", reading.yongshinNote)}
       ${block("금전", reading.money)}
-      ${block("일과 직장", reading.work)}
+      ${block("일과 직장", [reading.work.text, reading.work.note].filter(Boolean))}
       ${block("컨디션", [...reading.body, "생활 습관 참고이며 건강 상태를 판단하는 내용이 아닙니다."])}
+    </div>
+    <div class="result-section reading-section">
+      <h4>관운·가족·자리 풀이</h4>
+      <p class="section-lead">상담에서 흔히 하는 말을 이 사주의 자리와 기운으로 되짚은 참고용 추정입니다.</p>
+      ${reading.family.map((item) => block(item.title, [item.text, item.note].filter(Boolean))).join("")}
     </div>
     <div class="result-section">
       <h4>언제 좋은가</h4>
@@ -252,7 +258,8 @@ function buildReadingPrompt(analysis) {
 일간 강약: ${strength.label} (일간을 돕는 기운 ${strength.support}%)
 기운의 균형: ${reading.elementNotes.join(" ")}
 금전 성향: ${reading.money}
-일 성향: ${reading.work}
+일 성향: ${reading.work.text}
+${reading.family.map((item) => `${item.title}: ${item.text}${item.note ? ` (${item.note})` : ""}`).join("\n")}
 컨디션 참고: ${reading.body.join(" ")}
 ${Object.entries(reading.timing).map(([name, range]) => `${name}: 좋음 ${timingLine(range.good)} / 주의 ${timingLine(range.bad)}`).join("\n")}
 변화가 큰 해: ${reading.changeYears || "뚜렷한 해 없음"}${reading.extremeNote ? `\n주의: ${reading.extremeNote}` : ""}`;
