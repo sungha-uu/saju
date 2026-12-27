@@ -5,7 +5,7 @@ import { favoriteHanja, moreSounds, nameSounds, surnames, unfitMeaning } from ".
 const feeds = { 목: "화", 화: "토", 토: "금", 금: "수", 수: "목" };
 const controls = { 목: "토", 토: "수", 수: "화", 화: "금", 금: "목" };
 const kindScore = { both: 10, radical: 8, custom: 6, meaning: 6, mixed: 2, none: 0 };
-export const defaultOptions = { initial: false, vowel: false, strokes: false, basis: "haerye", rare: false };
+export const defaultOptions = { initial: false, vowel: false, strokes: false, basis: "unhae", rare: false };
 
 export function loadHanja(rows) {
   const entries = rows.map(([char, readings, words, radical, rest, common]) => {

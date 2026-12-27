@@ -162,7 +162,7 @@ function readSurname(hanja, raw) {
 }
 
 function readNamingOptions(raw = {}) {
-  const basis = text(raw?.basis, 10) || "haerye";
+  const basis = text(raw?.basis, 10) || "unhae";
   if (!isBasis(basis)) throw new InputError("invalid_input", "선택한 값이 올바르지 않습니다.");
   const flag = (key) => raw?.[key] === true;
   return { initial: flag("initial"), vowel: flag("vowel"), strokes: flag("strokes"), rare: flag("rare"), basis };
@@ -174,7 +174,7 @@ function describeNaming(hanja, usefulGods, surname, gender, options, limit, extr
 }
 
 const nameLines = ({ names }) => names.map((item) => `- ${item.name}(${item.hanja}): ${item.syllables.map((part) => `${part.hanja} ${part.words.join("·")} / 한자 ${part.element || "없음"} / 초성 ${part.initialElement}`).join(", ")}`).join("\n");
-const namingOptionText = (options) => ["한자의 부수와 뜻", options.initial && `초성(${options.basis === "haerye" ? "훈민정음 해례본" : "훈민정음운해"} 기준)`, options.vowel && "모음", options.strokes && "81수리 획수(원획)"].filter(Boolean).join(", ");
+const namingOptionText = (options) => ["한자의 부수와 뜻", options.initial && `초성(${options.basis === "haerye" ? "훈민정음 해례본" : "작명소 방식"} 기준)`, options.vowel && "모음", options.strokes && "81수리 획수(원획)"].filter(Boolean).join(", ");
 
 async function readNamingCase(app, input) {
   const hanja = loadNamingData();

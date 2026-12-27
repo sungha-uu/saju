@@ -48,12 +48,14 @@ varied.forEach(({ syllables }) => syllables.forEach((part) => (uses[part.hanja] 
 assert.ok(varied.length === 12 && Math.max(...Object.values(uses)) <= 2);
 assert.ok(varied[0].syllables.some(({ fits }) => fits.double));
 
-const base = { person, surname: { hangul: "김" }, options: { initial: true } };
+const base = { person, surname: { hangul: "김" }, options: { initial: true, basis: "haerye" } };
 const naming = async (extra) => (await run({ service: "naming", input: { ...base, ...extra } })).result;
 const first = await naming({ seed: 1 });
 assert.deepEqual(first.names, (await naming({ seed: 1 })).names);
 assert.notDeepEqual(first.names, (await naming({ seed: 2 })).names);
 assert.deepEqual(first.initials.good.map(({ letter }) => letter), ["ㅇ", "ㅎ"]);
+// 기준을 고르지 않으면 사주 풀이와 같은 작명소 방식(ㅁㅂㅍ 수, ㅇㅎ 토)이다.
+assert.deepEqual((await naming({ options: {} })).initials.good.map(({ letter }) => letter), ["ㅁ", "ㅂ", "ㅍ"]);
 const seen = [];
 for (let seed = 0; ; seed += 1) {
   const { names: next, exhausted, nameCount } = await naming({ seed, exclude: seen, initials: ["ㅎ"] });
