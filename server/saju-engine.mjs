@@ -24,7 +24,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const stemHanja = "甲乙丙丁戊己庚辛壬癸";
 const branchHanja = "子丑寅卯辰巳午未申酉戌亥";
 const services = ["saju", "compatibility", "daily", "naming", "namecheck", "birthday"];
-const relations = ["연인", "썸", "친구", "동료", "가족"];
+const relations = ["연인", "부부", "썸", "친구", "동료", "가족"];
 const focuses = ["전체", "연애", "일", "돈", "인간관계", "컨디션"];
 const zodiacs = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"];
 
@@ -48,10 +48,10 @@ function loadApp(now) {
         }
       }
     : Date;
-  const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js"]
+  const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js", "topics.js"]
     .map((path) => readFileSync(join(root, path), "utf8"))
     .join("\n")
-    .replace(/\ninit\(\);\s*$/, "\n");
+    .replace(/\ninit\(\);[ \t]*\n/, "\n");
   const fetchLocal = async (path) => {
     if (!/^data\/(solar-terms|calendar\/\d{4})\.json$/.test(path)) return { ok: false, status: 404 };
     try {
@@ -61,7 +61,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },
@@ -405,10 +405,12 @@ async function calculate(app, service, input) {
     const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "본인"), question));
     const result = describeSaju(app, analysis);
     const named = nameElements(person.name.replace(/\s/g, ""), { dayElement: result.dayMaster.element, counts: analysis.classic.elements, needs: analysis.needs });
+    const topics = [...app.readTopics(analysis)];
+    const more = app.topicsPrompt(topics);
     return {
-      result,
-      facts: () => cut(app.buildGptPrompt(analysis), "[입력]", "[사용자 질문 답변 지시]") + (named ? nameElementsPrompt(named) : ""),
-      prompt: () => app.buildGptPrompt(analysis) + (named ? nameElementsPrompt(named) + nameNote : ""),
+      result: { ...result, topics },
+      facts: () => cut(app.buildGptPrompt(analysis), "[입력]", "[사용자 질문 답변 지시]") + more + (named ? nameElementsPrompt(named) : ""),
+      prompt: () => app.buildGptPrompt(analysis) + more + (named ? nameElementsPrompt(named) + nameNote : ""),
     };
   }
 
@@ -423,10 +425,13 @@ async function calculate(app, service, input) {
       myName: mine.name, myBirthDate: mine.birthDate, myBirthTime: mine.birthTime, myCalendar: mine.calendar, myGender: mine.gender, myCalendarDay: myDay,
       theirName: theirs.name, theirBirthDate: theirs.birthDate, theirBirthTime: theirs.birthTime, theirCalendar: theirs.calendar, theirGender: theirs.gender, theirCalendarDay: theirDay,
     };
+    const [mySaju, theirSaju] = [[mine, myDay], [theirs, theirDay]].map(([person, day]) => app.analyzeSaju(toSajuData(person, day, "")));
+    const topics = [...app.readPairTopics(mySaju, theirSaju, relation)];
+    const more = app.topicsPrompt(topics);
     return {
-      result: { relation, people: [describePerson(app, mine, myDay, "나"), describePerson(app, theirs, theirDay, "상대")] },
-      facts: () => cut(app.buildCompatibilityPrompt(data), "[관계 입력]", "[사용자 질문 답변 지시]"),
-      prompt: () => app.buildCompatibilityPrompt(data),
+      result: { relation, topics, people: [describePerson(app, mine, myDay, "나"), describePerson(app, theirs, theirDay, "상대")] },
+      facts: () => cut(app.buildCompatibilityPrompt(data), "[관계 입력]", "[사용자 질문 답변 지시]") + more,
+      prompt: () => app.buildCompatibilityPrompt(data) + more,
     };
   }
 
@@ -506,7 +511,7 @@ const followUpNote = `
 - [앞서 들려준 풀이]와 [앞서 주고받은 질문]을 읽고 이어서 말한다. "그 해", "아까 그 말"처럼 가리키는 것은 거기서 찾는다. 이미 한 설명을 되풀이하지 않고 새로 묻는 것에 답한다.
 - 앞에서 한 말과 어긋나지 않게 한다. 앞의 말이 자료의 값과 다르면 자료를 따르고, 바로잡는다고 한 문장으로 밝힌다.
 - 근거는 언제나 계산 자료다. 앞의 글에만 있고 자료에 없는 것을 새 근거로 삼지 않는다.
-- 병, 합격, 투자 결과, 임신, 이혼, 죽음은 예언하지 않는다. 몸이 아프다는 말에는 진료를 권한다. 지난 일을 아는 것처럼 지어내거나 본인의 속마음과 동기를 짐작하지 않는다.
+- 병, 합격, 투자 결과, 임신, 이혼, 죽음은 예언하지 않는다. 자녀 수, 결혼 시기, 어울리는 재산은 [더 보는 주제]의 값과 기준 문서대로 재미로 답하고, 종목이나 사고팔 때는 말하지 않는다. 몸이 아프다는 말에는 진료를 권한다. 지난 일을 아는 것처럼 지어내거나 본인의 속마음과 동기를 짐작하지 않는다.
 - 언제가 좋은지 물으면 자료에 있는 해, 달, 시간 안에서만 고르고, 좋음, 보통, 나쁨의 판정을 그대로 따른다. 자료에 없는 때는 알 수 없다고 말한다.`;
 const sajuAnswerNote = `
 - 상담가가 마주 앉아 답하듯 말한다. 타고난 모습을 처음부터 다시 풀지 않고, 질문과 이어지는 글자와 해만 짚는다. 나이는 만 나이로 쓴다. 배우자나 자녀의 성격처럼 상대의 사주가 있어야 아는 것은 말하지 않는다.`;
@@ -527,8 +532,8 @@ const dayAnswerNote = `
 // 질문마다 비용이 들므로 기준 문서는 답에 필요한 절만 넣는다.
 const harnessBasics = ["### 많고 적음을 말하는 기준", "### 반가운 기운과 부담스러운 기운", "### 상담에서 쓰는 말", "### 이런 데이터면 이런 말을 한다", "### 몸에서 챙길 곳"];
 const answerRules = {
-  saju: { note: followUpNote + sajuAnswerNote, file: "sayings-harness.md", sections: [...harnessBasics, "### 이름의 오행", "### 한 사람의 사주만으로 말하지 않을 것", "## 태어난 시를 모를 때", "## 문구 원칙"] },
-  compatibility: { note: followUpNote + compatibilityAnswerNote, file: "sayings-harness.md", sections: [...harnessBasics, "### 두 사람을 겹쳐 볼 때", "## 태어난 시를 모를 때", "## 문구 원칙"] },
+  saju: { note: followUpNote + sajuAnswerNote, file: "sayings-harness.md", sections: [...harnessBasics, "### 더 보는 주제", "### 이름의 오행", "### 한 사람의 사주만으로 말하지 않을 것", "## 태어난 시를 모를 때", "## 문구 원칙"] },
+  compatibility: { note: followUpNote + compatibilityAnswerNote, file: "sayings-harness.md", sections: [...harnessBasics, "### 더 보는 주제", "### 두 사람을 겹쳐 볼 때", "## 태어난 시를 모를 때", "## 문구 원칙"] },
   daily: { note: followUpNote + dailyAnswerNote, file: "sayings-harness.md", sections: ["### 반가운 기운과 부담스러운 기운", "### 오늘의 운세", "## 문구 원칙"] },
   naming: { note: nameAnswerNote, file: "naming-rules.md", sections: ["## 1. 무엇을 채우나", "## 2. 고를 수 있는 조건", "## 3. 한자의 오행", "## 4. 소리의 오행", "## 5. 획수"] },
   birthday: { note: dayAnswerNote, file: "naming-rules.md", sections: ["## 7. 출산 날짜"] },
@@ -635,13 +640,19 @@ const counselorTone = `
 
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `
-- "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 인생 흐름", "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션"을 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 용신은 계절로 볼 때와 힘의 균형으로 볼 때를 이유와 함께 말하고, 답이 다르면 다른 대로 들려준다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.
+- "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 인생 흐름", "## 금전과 재산", "## 문서와 계약", "## 일과 직장", "## 연애와 결혼", "## 인기와 귀인", "## 부모", "## 자녀", "## 이동과 여행", "## 건강과 조심할 곳", "## 말년"을 이 순서로 하나도 빼지 않고 쓴다. 금전과 재산, 일과 직장, 연애와 결혼, 건강과 조심할 곳에는 타고난 모습, 올해와 내년, 조심할 점을 담고, 나머지는 두세 문장으로 짧게 쓴다. 용신은 계절로 볼 때와 힘의 균형으로 볼 때를 이유와 함께 말하고, 답이 다르면 다른 대로 들려준다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.
 - "## 인생 흐름"은 [인생 흐름] 자료와 기준 문서의 "인생 흐름"을 따라 태어났을 때부터 나이 순서대로 죽 읊어 준다. 구간과 해마다 자료에 적힌 좋음, 보통, 나쁨을 그대로 따르고, 보통이어도 왜 그런지 들어온 오행의 판정으로 짧게 풀어 준다. 화면에도 같은 판정이 나온다. "나쁨입니다"처럼 적지 말고 "좋은 때", "보통인 때", "나쁜 때"로 말한다. 모양은 다음을 지킨다.
   - "**지나온 길**", "**지금**", "**앞으로**"를 한 줄씩 따로 둔다.
   - 구간마다 "**만 22~31세 (2010~2019년)**"처럼 나이만 굵게 쓴 줄을 따로 두고, 다음 줄에 그 구간의 흐름을 한두 문장으로 말한다. 지나온 구간은 하나도 빼지 않고, 앞으로는 두 구간까지만 쓴다.
   - 자료에 "콕 집을 나이"가 있으면 그 아래에 "- **만 28세 (2016년)** "으로 시작하는 목록 한 줄로, 어떤 운이 들어왔고 무엇이 움직이는 때였는지를 기준 문서의 "상담에서 쓰는 말"로 한두 문장 말한다. 예: "이동수가 있었습니다. 일하는 자리와 사는 자리가 함께 움직이는 때였습니다." 충이 있는 해는 무엇이 움직였는지로 끝내고 조심할 점을 붙이지 않는다. 다른 해도 조심할 점은 자료에서 분명히 나올 때만 따로 한 문장으로 덧붙인다. "홧김에", "욱해서"처럼 본인의 속마음이나 동기를 짐작하지 않는다. 콕 집을 나이가 없는 구간은 흐름만 말하고 넘어간다.
   - 지나온 길은 과거형, 지금은 현재형, 앞으로는 미래형으로 쓴다. 지나온 길 끝에 실제와 얼마나 맞는지 떠올려 보라고 한 문장으로 권한다.
-- "## 인생 흐름"이 있으므로 전체 길이는 3,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 나이는 언제나 만 나이로 쓴다.`;
+- [더 보는 주제]의 값은 이렇게 나눠 쓴다: 재산 늘리기는 "금전과 재산", 문서와 계약(공부와 자격)은 "문서와 계약", 인연이 드는 해는 "연애와 결혼", 인기와 매력(친구와 재주)과 귀인은 "인기와 귀인", 자녀 노래는 "자녀", 이동과 여행은 "이동과 여행", 건강과 조심할 곳은 "건강과 조심할 곳", 말년은 "말년", 행운의 색과 방향은 마지막 주제. 해, 수, 곳은 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"대로 말한다. 자료에 재산 늘리기가 없으면 아이의 사주이니 그 자리에는 용돈과 씀씀이, 공부, 친구, 가족 이야기를 부모에게 하는 말로 쓰고 투자, 결혼 시기, 자녀 수는 말하지 않는다.
+- "## 인생 흐름"과 주제가 많으므로 전체 길이는 4,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 나이는 언제나 만 나이로 쓴다.`;
+
+// 궁합에서 자료에 있을 때만 쓰는 주제
+const compatibilityFields = `
+- [더 보는 주제]가 있으면 그 제목 그대로 "## 결혼 시기"(썸은 "## 인연이 깊어지는 해", 부부는 "## 두 사람이 가까워지는 해"), "## 자녀"(자녀 노래가 있을 때만), "## 함께 모으는 재산"을 마지막 주제 바로 앞에 차례로 넣는다. 해와 수는 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"대로 말한다. [더 보는 주제]가 없으면 결혼과 자녀를 말하지 않는다.
+- 관계가 부부이면 이미 함께 사는 두 사람으로 보고, 만남이나 결혼 여부가 아니라 함께 사는 법으로 말한다.`;
 
 // 앱은 "**흙(土)이 하나**"처럼 글자 수를 말한 굵은 말을 누르면 내 글자를 펼쳐 근거를 보여 준다. 이 지시만 빼면 표시도 나오지 않는다.
 const evidenceNote = `
@@ -668,9 +679,15 @@ export async function run(request) {
   if (["naming", "namecheck", "birthday"].includes(service)) {
     return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(`${webPrompt}\n\n${appReportInstructions}${voice}`, ["reading-rules.md", "naming-rules.md"]) };
   }
-  app.setReportInstructions(service === "daily" ? dailyInstructions + voice : appReportInstructions + voice + counselorTone + (service === "saju" ? sajuFields + evidenceNote : ""));
+  app.setReportInstructions(service === "daily" ? dailyInstructions + voice : appReportInstructions + voice + counselorTone + (service === "saju" ? sajuFields + evidenceNote : service === "compatibility" ? compatibilityFields : ""));
   // 서버는 rulesVersion을 해석 작업에 함께 저장해, 그 풀이가 실제로 받은 규칙의 버전을 돌려준다.
   return { ok: true, service, result, prompt: webPrompt, interpretPrompt: buildInterpretPrompt(prompt()), rulesVersion: readRulesVersion().version };
+}
+
+// 점검용: 웹 앱의 함수와 같은 방식으로 사주를 만든다.
+export async function topicTools() {
+  const app = loadApp();
+  return { ...app, analyzeAt: async (person) => app.analyzeSaju(toSajuData({ name: "", calendar: "양력", ...person }, await app.fetchSajuDay(person.birthDate, person.birthTime, "양력"), "")) };
 }
 
 async function main() {

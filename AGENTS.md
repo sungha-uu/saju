@@ -9,3 +9,5 @@
 ## `#마스터` 호출
 
 사용자 요청이 `#마스터`로 시작하면 `D:\WorkSpace\Codex\_MasterAgent\MASTER_PROTOCOL.md` 형식으로 마스터 스레드 `019eb6c7-f75d-7971-89ee-586e4b5fc1e1`에 전달한다. 직접 전달할 수 없으면 전달용 요약을 사용자에게 제공한다.
+
+풀이에 새 주제를 더할 때는 `docs/topics.md`의 표에 먼저 적고 근거를 찾은 뒤 `topics.js`에 만들고 `node scripts/check-topics.mjs`로 점검한다.
