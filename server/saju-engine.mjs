@@ -327,7 +327,7 @@ async function calculateBirthday(app, input) {
   const { calendar, best } = await chooseBirthDays(analyze, dueDate, { allHours: input.allHours === true, includeEarly: input.includeEarly === true, includeLate: input.includeLate === true, today });
   const describeTime = ({ branch, start, end, steadyFrom, score, parts, met, total, analysis, classic }) => ({
     branch, start, end, steadyFrom, score, parts, met, total, reasons: { good: parts.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: parts.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
-    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, need: analysis.needs, yongshin: analysis.needs.targets[0],
+    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, need: analysis.nameNeeds, yongshin: analysis.nameNeeds.targets[0],
   });
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();
