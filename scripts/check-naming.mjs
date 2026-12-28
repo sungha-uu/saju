@@ -90,9 +90,17 @@ const plain = await birthday({ dueDate: day(120) });
 assert.equal(plain.calendar.length, 61);
 assert.ok(plain.best.length === 5 && plain.best.every(({ zone, times }) => zone === "full" && times.every(({ start }) => start >= "09:00" && start < "17:00")));
 assert.ok(plain.calendar.every(({ zone, score }) => zone === "full" || score === null));
-for (const { times } of plain.best) for (const time of times) assert.ok(time.total === 4 && time.parts.reduce((sum, { max }) => sum + max, 0) === 100 && time.parts.every(({ points, max }) => points >= 0 && points <= max) && time.score <= times[0].score);
+for (const { times } of plain.best) for (const time of times) assert.ok(time.total === 9 && time.parts.length === 9 && time.score === Math.round((time.parts.reduce((sum, { points }) => sum + points, 0) / 90) * 100) && time.met === time.parts.filter(({ points }) => points >= 8).length && time.parts.every(({ points, max, detail }) => max === 10 && Number.isInteger(points) && points >= 0 && points <= 10 && detail) && time.score <= times[0].score);
 const wide = await birthday({ dueDate: day(120), includeEarly: true, includeLate: true, allHours: true, gender: "여성" });
 assert.ok(wide.calendar.every(({ zone, score }) => (["early", "full", "late"].includes(zone) ? score !== null : score === null)));
+// 부모는 한 사람만 넣어도 되고, 생일은 결과에 돌려주지 않는다.
+const father = { birthDate: "1990-05-15", birthTime: "14:30", calendar: "양력" }, mother = { birthDate: "1992-03-01", birthTime: "" };
+for (const [parents, who] of [[{ father, mother }, ["아빠", "엄마"]], [{ mother }, ["엄마"]]]) {
+  const family = await birthday({ dueDate: day(120), parents });
+  assert.deepEqual([...family.parents], who);
+  assert.ok(family.scoreVersion === 2 && family.scoreRule && family.best.every(({ times }) => times.every(({ total, parts }) => total === 10 && parts.at(-1).id === "parents" && who.every((name) => parts.at(-1).detail.includes(name)))));
+  assert.doesNotMatch(JSON.stringify(family), /1990-05-15|1992-03-01|undefined|NaN|\[object/);
+}
 const soon = await birthday({ dueDate: day(0) });
 assert.ok(soon.best.every(({ date }) => date >= day(0)));
 
@@ -130,6 +138,7 @@ const bad = [
   ["given_names", { service: "namecheck", input: { ...base, givenNames: ["<b>"] } }],
   ["given_names", { service: "namecheck", input: { ...base, givenNames: [] } }],
   ["initials", { service: "naming", input: { ...base, initials: ["A"] } }],
+  ["birth_date", { service: "birthday", input: { dueDate: day(120), surname: { hangul: "김" }, parents: { father: { birthDate: "" } } } }],
   ["due_date", { service: "birthday", input: { dueDate: "2027-02-30", surname: { hangul: "김" } } }],
   ["due_date", { service: "birthday", input: { dueDate: "2020-01-01", surname: { hangul: "김" } } }],
 ];

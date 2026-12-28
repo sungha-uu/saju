@@ -17,6 +17,7 @@ import vm from "node:vm";
 import { checkName, describeShown, countHanja, findSurname, isBasis, loadHanja, recommendNames, relaxHints, surnameChoices } from "../naming/naming.js";
 import { gradeInitials } from "../naming/rules.js";
 import { chooseBirthDays, safetyNotice, zones } from "../naming/birth-days.js";
+import { scoreChart, scoreRule } from "../naming/birth-score.js";
 
 process.env.TZ = "Asia/Seoul";
 
@@ -61,7 +62,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },
@@ -280,6 +281,18 @@ async function calculateNamecheck(app, input) {
   };
 }
 
+// 부모 사주는 없어도 되고 한 사람만 있어도 된다. 견주는 데만 쓰고 생일을 결과에 돌려주지 않는다.
+async function readParents(app, raw) {
+  const found = [];
+  for (const [key, who, gender] of [["father", "아빠", "남성"], ["mother", "엄마", "여성"]]) {
+    if (!raw?.[key]) continue;
+    const person = readPerson({ ...raw[key], name: "", gender }, who);
+    const { pillars, dayMaster, classic } = app.analyzeSaju(toSajuData(person, await findDay(app, person, who), ""));
+    found.push({ who, pillars, dayMaster, elements: classic.elements });
+  }
+  return found;
+}
+
 async function calculateBirthday(app, input) {
   const hanja = loadNamingData();
   const dueDate = text(input.dueDate, 10);
@@ -292,17 +305,23 @@ async function calculateBirthday(app, input) {
   const options = readNamingOptions(input.options);
   const pick = input.pick ? { date: text(input.pick.date, 10), start: text(input.pick.start, 5) } : null;
   if (pick && !(/^\d{4}-\d{2}-\d{2}$/.test(pick.date) && /^(\d{2}:\d{2})?$/.test(pick.start))) throw new InputError("pick", "보고 있는 날짜를 다시 확인해 주세요.");
+  const parents = await readParents(app, input.parents);
+  const tools = { getTenGod: app.getTenGod, stemInfo: app.stemInfo, branchInfo: app.branchInfo };
   const analyze = async (birthDate, birthTime) => {
     const day = await app.fetchSajuDay(birthDate, birthTime, "양력");
     if (!day) return null;
     const [analysis, ...others] = (gender ? [gender] : ["남성", "여성"]).map((who) => app.analyzeSaju(toSajuData({ name: "", birthDate, birthTime, calendar: "양력", gender: who }, day, "")));
     const { classic, needs: { targets } } = analysis;
     const countLuck = ({ daewoon }) => daewoon.cycles.slice(0, 6).filter(({ pillar }) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods).letters.some(({ element }) => targets.includes(element))).length;
-    return { analysis, classic, periods: [analysis, ...others].map(countLuck) };
+    const judge = () => scoreChart({
+      pillars: analysis.pillars, dayMaster: analysis.dayMaster, classic, needs: analysis.needs,
+      periods: [analysis, ...others].map(countLuck), stars: app.readStars(analysis), parents,
+    }, tools);
+    return { analysis, classic, judge };
   };
   const { calendar, best } = await chooseBirthDays(analyze, dueDate, { allHours: input.allHours === true, includeEarly: input.includeEarly === true, includeLate: input.includeLate === true, today });
-  const describeTime = ({ branch, start, end, steadyFrom, score, parts, met, total, conditions, analysis, classic }) => ({
-    branch, start, end, steadyFrom, score, parts: parts.map((part) => ({ ...part, points: roundPoints(part.points) })), met, total, conditions, reasons: { good: conditions.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: conditions.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
+  const describeTime = ({ branch, start, end, steadyFrom, score, parts, met, total, analysis, classic }) => ({
+    branch, start, end, steadyFrom, score, parts, met, total, reasons: { good: parts.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: parts.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
     pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, need: analysis.needs, yongshin: analysis.needs.targets[0],
   });
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
@@ -314,31 +333,31 @@ async function calculateBirthday(app, input) {
   });
   return {
     result: {
+      scoreVersion: 2, scoreRule, parents: parents.map(({ who }) => who),
       dueDate, gender, genderNote: gender ? "" : "성별을 모르면 남아와 여아의 대운 점수를 평균합니다. 성별을 알면 순서가 바뀔 수 있습니다.",
       notice: safetyNotice, zones, surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
       calendar: calendar.map(({ date, weekday, weeks, days: extraDays, zone, past, score }) => ({ date, weekday, weeks, days: extraDays, zone, past, score: score ?? null })),
       best: days,
     },
     facts: () => [
-      `[출산 예정일]\n${dueDate}. 아기 성별: ${gender || "모름(대운 점수는 남아와 여아의 평균)"}`,
+      `[출산 예정일]\n${dueDate}. 아기 성별: ${gender || "모름(대운 점수는 남아와 여아의 평균)"}\n견준 부모: ${parents.map(({ who }) => who).join(", ") || "없음(부모 항목을 빼고 아홉 항목을 100점으로 맞춤)"}\n점수: ${scoreRule}`,
       pick && `[지금 보고 있는 날짜] "이 날", "이 시간"은 이것을 가리킨다.\n${pickFacts(app, pick, calendar)}`,
       `[화면에 추천한 날짜]\n${days.map((day, index) => `${dayFacts(app, day, best[index].times.slice(0, 3))}\n이 날짜의 이름 후보: ${day.naming.names.map((item) => `${item.name}(${item.hanja})`).join(", ")}`).join("\n\n")}`,
       `[달력의 점수] 위에 없는 날은 점수만 안다.\n${calendar.filter(({ score }) => score !== undefined).map(({ date, weekday, weeks, days: extraDays, score }) => `${date}(${weekday}) 임신 ${weeks}주 ${extraDays}일 ${score}점`).join(" / ")}`,
     ].filter(Boolean).join("\n\n"),
-    prompt: () => `출산 예정일이 ${dueDate}인 아기의 날짜 후보를 사주로 비교해 주세요. 오락용입니다. 출산 날짜는 의사가 정한다는 점을 먼저 밝히고, 수술이나 날짜 변경을 권하지 마세요.\n\n${days.map((day) => `[${day.date} ${day.times[0].start}~${day.times[0].end}, 임신 ${day.weeks}주 ${day.days}일]\n용신: ${day.times[0].yongshin}\n조건 ${day.times[0].total}개 중 ${day.times[0].met}개 맞음, 앱이 정한 점수 ${day.times[0].score}점\n맞은 것: ${day.times[0].reasons.good.join(" ")}\n안 맞은 것: ${day.times[0].reasons.weak.join(" ")}\n이름 후보:\n${nameLines(day.naming)}`).join("\n\n")}`,
+    prompt: () => `출산 예정일이 ${dueDate}인 아기의 날짜 후보를 사주로 비교해 주세요. 오락용입니다. 출산 날짜는 의사가 정한다는 점을 먼저 밝히고, 수술이나 날짜 변경을 권하지 마세요.\n\n${days.map((day) => `[${day.date} ${day.times[0].start}~${day.times[0].end}, 임신 ${day.weeks}주 ${day.days}일]\n용신: ${day.times[0].yongshin}\n잘 맞는 항목 ${day.times[0].met}/${day.times[0].total}, 앱이 정한 점수 ${day.times[0].score}점\n잘 맞는 것: ${day.times[0].reasons.good.join(" ")}\n아쉬운 것: ${day.times[0].reasons.weak.join(" ")}\n이름 후보:\n${nameLines(day.naming)}`).join("\n\n")}`,
   };
 }
 
-const roundPoints = (points) => Math.round(points * 10) / 10;
-const scoreFacts = ({ start, end, score, parts, met, total }) => `${start}~${end}, 우리 앱의 점수 ${score}점(${parts.map(({ label, points, max }) => `${label} ${roundPoints(points)}/${max}`).join(", ")}), 조건 ${total}개 중 ${met}개 맞음`;
-const conditionFacts = (conditions) => conditions.map(({ label, met, detail }) => `  ${label}: ${met ? "맞음" : "안 맞음"}. ${detail}`);
-// 첫 시간만 사주까지 자세히 적는다. 나머지는 점수와 안 맞은 조건만 적어 자료를 줄인다.
+const scoreFacts = ({ start, end, score, parts, met, total }) => `${start}~${end}, 우리 앱의 점수 ${score}점(${parts.map(({ label, points, max }) => `${label} ${points}/${max}`).join(", ")}), 잘 맞는 항목 ${met}/${total}`;
+const partFacts = (parts) => parts.map(({ label, points, max, detail }) => `  ${label}: ${points}/${max}점. ${detail}`);
+// 첫 시간만 사주까지 자세히 적는다. 나머지는 점수와 아쉬운 항목만 적어 자료를 줄인다.
 const dayFacts = (app, { date, weekday, weeks, days }, [first, ...others]) => [
   `■ ${date}(${weekday}) 임신 ${weeks}주 ${days}일`,
   scoreFacts(first),
-  ...conditionFacts(first.conditions),
+  ...partFacts(first.parts),
   `  ${chartFacts(app, first.analysis).replaceAll("\n", "\n  ")}`,
-  ...others.flatMap((time) => [scoreFacts(time), ...conditionFacts(time.conditions.filter(({ met }) => !met))]),
+  ...others.flatMap((time) => [scoreFacts(time), ...partFacts(time.parts.filter(({ met }) => !met))]),
 ].join("\n");
 
 function pickFacts(app, { date, start }, calendar) {
@@ -528,7 +547,7 @@ const nameAnswerNote = `
 const dayAnswerNote = `
 - **출산 날짜와 방법은 의사가 정한다.** 날짜를 고르거나 견주는 답에는 이 말을 한 문장 넣는다. 수술이나 유도분만을 권하지 않고, 날짜를 맞추려고 앞당기거나 미루라고 하지 않는다. 날짜가 아이의 운명을 정한다고 하지 않는다.
 - 몇 주가 안전한지, 수술해도 되는지, 증상이나 약을 물으면 사주로 답하지 않고 담당 의사에게 물어보라고 한다. 진통, 출혈, 양수, 태동 변화처럼 급할 수 있는 말이 있으면 맨 먼저 바로 병원에 연락하라고 말한다.
-- 점수는 우리 앱이 정한 식의 값이다. 왜 그 점수인지 물으면 자료의 항목별 점수로 설명한다. 몇 점 차이를 큰 차이처럼 말하지 않는다.
+- 점수는 우리 앱이 정한 식의 값이다. 왜 그 점수인지 물으면 자료의 항목별 점수(10점 만점)로 설명한다. 격국과 신살은 유파마다 보는 법이 다르다고 한 번 밝힌다. 부모와의 어울림은 자료에 있을 때만 말하고, 점수가 낮아도 부모와 아이가 안 맞는다고 하지 않는다. 몇 점 차이를 큰 차이처럼 말하지 않는다.
 - 자세한 값이 없는 날은 점수만 말하고 까닭을 짐작하지 않는다.`;
 
 // 질문마다 비용이 들므로 기준 문서는 답에 필요한 절만 넣는다.
@@ -538,7 +557,7 @@ const answerRules = {
   compatibility: { note: followUpNote + compatibilityAnswerNote, file: "sayings-harness.md", sections: [...harnessBasics, "### 더 보는 주제", "### 두 사람을 겹쳐 볼 때", "## 태어난 시를 모를 때", "## 문구 원칙"] },
   daily: { note: followUpNote + dailyAnswerNote, file: "sayings-harness.md", sections: ["### 반가운 기운과 부담스러운 기운", "### 오늘의 운세", "## 문구 원칙"] },
   naming: { note: nameAnswerNote, file: "naming-rules.md", sections: ["## 1. 무엇을 채우나", "## 2. 고를 수 있는 조건", "## 3. 한자의 오행", "## 4. 소리의 오행", "## 5. 획수"] },
-  birthday: { note: dayAnswerNote, file: "naming-rules.md", sections: ["## 7. 출산 날짜"] },
+  birthday: { note: dayAnswerNote, file: "naming-rules.md", sections: ["## 7. 출산 날짜", "### 우리 앱의 점수"] },
 };
 answerRules.namecheck = answerRules.naming;
 

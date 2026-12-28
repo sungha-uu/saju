@@ -13,6 +13,7 @@
 
 | 버전 | 날짜 | 바뀐 것 |
 |---|---|---|
+| 4.1 | 2026-12-28 | 출산 날짜를 열 항목 10점씩 100점으로 매기고 부모 사주와의 어울림을 더함 |
 | 4.0 | 2026-12-28 | 풀이 전체에서 좋은지 나쁜지를 애매하지 않게 먼저 말하고, 삼재를 민속 이야기로 따로 더해 그해 운과 겹쳐 말함 |
 | 3.9 | 2026-12-28 | 문서운과 돈 운은 좋은지 주의할 때인지를 먼저 말하고 까닭을 붙임 |
 | 3.8 | 2026-12-28 | 궁합의 재미 주제에서 두 사람을 이름으로 부름 |
@@ -36,7 +37,7 @@
 | 1.1 | 2026-12-27 | 상담가가 마주 앉아 하는 말투로 바꿈 |
 | 1.0 | 2026-12-27 | 관운, 부모, 배우자 자리, 일, 자녀를 읽는 첫 규칙 |
 
-<!-- 규칙 지문 4.0 69db6c1ab1ff -->
+<!-- 규칙 지문 4.1 5ff9b5c5dfac -->
 
 이 문서, `docs/reading-rules.md`, `docs/naming-rules.md`, `docs/question-rules.md`, `reading.js`, `classic.js`, `topics.js`, `reading-data.js`, `reading-sayings.js`, `server/name-elements.mjs`, `server/saju-engine.mjs`의 AI 지시문, `app.js`의 `periodText`, `flowText`, `verdictPrompt`, `cautionText`, `lifeFlowPrompt`, `analyzeToday`, `todayPrompt`, `buildDailyPrompt` 가운데 하나라도 고치면 표 맨 위에 새 버전과 바뀐 것 한 줄을 더하고 `node scripts/check-rules-version.mjs --stamp`를 실행한다. 버전을 올리지 않으면 점검에서 걸린다. 말투나 조건을 고치면 뒷자리를, 풀이의 틀이 달라지면 앞자리를 올린다. 기록에는 누구의 사례인지 적지 않는다.
 
