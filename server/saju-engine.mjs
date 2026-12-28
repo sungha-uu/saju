@@ -61,7 +61,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },
@@ -405,10 +405,11 @@ async function calculate(app, service, input) {
     const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "본인"), question));
     const result = describeSaju(app, analysis);
     const named = nameElements(person.name.replace(/\s/g, ""), { dayElement: result.dayMaster.element, counts: analysis.classic.elements, needs: analysis.needs });
-    const topics = [...app.readTopics(analysis)];
+    const terms = await app.loadJieTerms();
+    const topics = [...app.readTopics(analysis, terms)];
     const more = app.topicsPrompt(topics);
     return {
-      result: { ...result, topics },
+      result: { ...result, months: [...app.readMonths(analysis, terms)], topics },
       facts: () => cut(app.buildGptPrompt(analysis), "[입력]", "[사용자 질문 답변 지시]") + more + (named ? nameElementsPrompt(named) : ""),
       prompt: () => app.buildGptPrompt(analysis) + more + (named ? nameElementsPrompt(named) + nameNote : ""),
     };

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, monthGanji, analyzeAt } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
 const chart = (stem, yinyang, element, hourStem, hourBranch, gender = "남성") => ({ dayMaster: { stem, yinyang, element }, pillars: { hour: { stem: hourStem, branch: hourBranch } }, input: { gender } });
@@ -21,6 +21,7 @@ for (const year of [1984, 1999, 2010, 2026, 2027]) for (let month = 1; month <= 
   assert.equal(pillar.stem + pillar.branch, pillars.month.stem + pillars.month.branch, `${year}년 ${month}월`);
 }
 
+const terms = await loadJieTerms();
 const tally = {};
 const add = (name, key) => { tally[name] ??= {}; tally[name][key] = (tally[name][key] || 0) + 1; };
 const charts = [];
@@ -29,7 +30,8 @@ for (let year = 1950; year <= 2005; year += 5) {
   for (let index = 0; index < days.length; index += 6) {
     const analysis = await analyzeAt({ birthDate: days[index].date, birthTime: `${String(((index / 6) * 5) % 24).padStart(2, "0")}:30`, gender: index % 4 < 2 ? "남성" : "여성" });
     charts.push(analysis);
-    const topics = readTopics(analysis);
+    const topics = readTopics(analysis, terms);
+    for (const { id, lead, lines } of topics) assert.ok(typeof lead === "string" && Array.isArray(lines) && (!lead || /[.]$/.test(lead)), id);
     assert.equal(topics.length, 12);
     assert.doesNotMatch(JSON.stringify(topics), /undefined|NaN|null|\[object/);
     const wealth = readWealth(analysis), children = readChildren(analysis), stars = readStars(analysis);
@@ -55,6 +57,11 @@ for (const [name, counts] of Object.entries(tally)) {
   console.log(`${name}: ${rows.map(([key, rate]) => `${key} ${rate.toFixed(1)}%`).join(", ")}`);
   if (["재산", "자녀 노래", "자녀 순서"].includes(name)) assert.ok(rows[0][1] < 50, `${name}이 한쪽으로 몰립니다.`);
 }
+
+const months = readMonths(charts[0], terms);
+const today = new Date();
+assert.ok(new Date(`${months[0].from}T00:00:00+09:00`) <= today && today < new Date(`${months[1].from}T23:59:59+09:00`));
+assert.ok(months.length >= 12 && months.filter(({ isNow }) => isNow).length === 1 && months.at(-1).month === 12);
 
 // 아이에게는 재산, 인연, 자녀를 말하지 않는다.
 const thisYear = new Date().getFullYear();

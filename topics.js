@@ -22,16 +22,18 @@ function monthGanji(year, month) {
   return makePillar(topicStems[((yearStem % 5) * 2 + 2 + order) % 10], topicBranches[(order + 2) % 12]);
 }
 
-// 이번 달부터 내년 12월까지
-function readMonths({ dayMaster, pillars, classic }) {
+// 지금 절기의 달부터 내년 12월(대설)까지. terms는 loadJieTerms()의 절기 시각이고, 달마다 절기가 드는 날(from)부터 한 달로 본다.
+function readMonths({ dayMaster, pillars, classic }, terms) {
   const now = new Date();
-  const first = now.getMonth() + 1;
-  return Array.from({ length: 25 - first }, (_, index) => {
-    const year = now.getFullYear() + Math.floor((first - 1 + index) / 12), month = ((first - 1 + index) % 12) + 1;
+  const minutes = now.getTime() / 60000, lastYear = now.getFullYear() + 1;
+  const first = terms.findLastIndex((term) => term.minutes <= minutes);
+  return terms.slice(first).filter(({ year }) => year <= lastYear).map((term, index) => {
+    const { year } = term, month = term.order + 1;
     const pillar = monthGanji(year, month);
-    const { letters, clashes } = readPeriod(pillar, dayMaster, pillars, classic.gods);
-    const moves = clashes.filter((seat) => ["월지", "일지"].includes(seat));
-    return { year, month, pillar: `${pillar.stem}${pillar.branch}`, label: readFlow(pillar, dayMaster, pillars, classic.gods).label, groups: letters.map(({ group }) => group), moves };
+    return {
+      year, month, from: formatDate(new Date(term.minutes * 60000)), pillar: `${pillar.stem}${pillar.branch}`,
+      meets: readPeriod(pillar, dayMaster, pillars, classic.gods), flow: readFlow(pillar, dayMaster, pillars, classic.gods), isNow: index === 0,
+    };
   });
 }
 
@@ -105,34 +107,109 @@ function readBody({ classic }) {
   return { many, none, most, hazard: heavy ? heavy.element : "" };
 }
 
-// { id, title, value, basis }. 어른에게만 맞는 주제는 만 19세부터 넣는다.
-function readTopics(analysis) {
+// 화면의 첫 문장에 쓰는 해. 많으면 이른 셋만 적는다.
+const leadYears = (years) => `${years.slice(0, 3).map(({ year }) => `${year}년`).join(", ")}${years.length > 3 ? " 등" : ""}`;
+const seatLine = (name, { branch, seats }) => (seats.length ? `${name}: ${seats.join(", ")}에 있습니다.` : `${name}: 사주에는 없습니다. 이 사람에게는 ${branch}입니다.`);
+const yearLine = (name, years) => `${name}: ${listYears(years)}`;
+function childrenLead({ count, stage, order }) {
+  if (!count) return "옛 노래로는 늦게 얻거나 하나를 귀하게 여기는 자리입니다.";
+  if (count === 1) return `옛 노래로 세면 자녀는 1명${stage === "태" ? ", 첫아이는 딸" : ""}입니다.`;
+  return `옛 노래로 세면 자녀는 ${count}명, ${{ "아들이 많음": "아들이 많은 편", "딸이 많음": "딸이 많은 편", "먼저 아들, 나중 딸": "먼저 아들, 나중에 딸", "먼저 딸, 나중 아들": "먼저 딸, 나중에 아들" }[order]}입니다.`;
+}
+
+// { id, title, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
+// 어른에게만 맞는 주제는 만 19세부터 넣는다.
+function readTopics(analysis, terms) {
   const thisYear = new Date().getFullYear();
-  const age = topicAge(analysis, thisYear);
-  const isAdult = age >= 19;
+  const isAdult = topicAge(analysis, thisYear) >= 19;
   const years = readTopicYears(analysis);
-  const yearsWith = (test) => listYears(years.filter(test));
-  const has = (group, verdict) => ({ letters }) => letters.some((letter) => letter.group === group && (!verdict || letter.verdict === verdict));
+  const has = (group, verdict) => ({ letters }) => letters.some((letter) => letter.group === group && letter.verdict === verdict);
   const stars = readStars(analysis);
+  const drawn = (branches) => years.filter(({ branch }) => branches.includes(branch));
   const seatText = ({ branch, seats }) => `${seats.length ? `${seats.join(", ")}에 있음` : "사주에 없음"}(이 사람에게는 ${branch})`;
   const wealth = readWealth(analysis), body = readBody(analysis), children = readChildren(analysis);
   const organs = (list) => list.map((element) => `${element}(${elementOrgans[element]})`).join(", ");
-  const lateCycles = analysis.daewoon.cycles.filter(({ yearStart }) => yearStart !== undefined && topicAge(analysis, yearStart) + 9 >= 60 && topicAge(analysis, yearStart) <= 79);
+  const organNames = (list) => list.map((element) => elementOrgans[element]).join(", ");
   const hour = analysis.pillars.hour;
-  const hourText = hour ? `시주 ${hour.stem}${hour.branch}, 천간 ${getTenGod(analysis.dayMaster, stemInfo(hour.stem))}, 지지 ${mainTenGod(analysis, "hour")}` : "태어난 시를 몰라 시주는 볼 수 없음";
+  const hourGods = hour && [getTenGod(analysis.dayMaster, stemInfo(hour.stem)), mainTenGod(analysis, "hour")];
+  const lateCycles = analysis.daewoon.cycles
+    .filter(({ yearStart }) => yearStart !== undefined && topicAge(analysis, yearStart) + 9 >= 60 && topicAge(analysis, yearStart) <= 79)
+    .map(({ yearStart, pillar }) => ({ from: topicAge(analysis, yearStart), pillar, label: readFlow(parsePillar(pillar), analysis.dayMaster, analysis.pillars, analysis.classic.gods).label }));
+  const gain = years.filter(has("재성", "반가움")), leak = years.filter(({ letters }) => letters[0].tenGod === "겁재");
+  const papers = years.filter(has("인성", "반가움")), checks = years.filter(has("인성", "부담"));
+  const horses = drawn(stars.horse.branch), flowers = drawn(stars.flower.branch), nobles = drawn(nobleBranches[analysis.dayMaster.stem]);
+  const moves = years.filter(({ clashes }) => clashes.includes("월지") || clashes.includes("일지"));
+  const meetings = bestYears(readMeetingYears(analysis, years), 3);
+  const months = readMonths(analysis, terms);
+  const travels = years.filter((item) => horses.includes(item) || moves.includes(item));
+  const { targets } = analysis.needs;
+  const paperName = isAdult ? "문서" : "공부";
   return [
-    isAdult && { id: "wealth", title: "재산 늘리기", value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. 돈이 반갑게 드는 해: ${yearsWith(has("재성", "반가움"))}. 사람 때문에 나가기 쉬운 해: ${yearsWith(({ letters }) => letters[0].tenGod === "겁재")}`, basis: "십성" },
-    { id: "months", title: "달마다의 흐름", value: `절기가 드는 매달 4~8일쯤부터 한 달씩. ${readMonths(analysis).map(({ year, month, label, groups, moves }) => `${year}년 ${month}월 ${label}(${groups.join("·")}${moves.length ? `, ${moves.join("·")}와 충` : ""})`).join(", ")}`, basis: "월주, 대운과 세운에 쓰는 판정" },
-    { id: "document", title: isAdult ? "문서와 계약" : "공부와 자격", value: `문서가 반갑게 드는 해: ${yearsWith(has("인성", "반가움"))}. 문서를 한 번 더 살필 해: ${yearsWith(has("인성", "부담"))}. 문창귀인은 ${seatText(stars.literary)}`, basis: "십성, 『명리탐원』 문창" },
-    { id: "move", title: "이동과 여행", value: `역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${yearsWith(({ branch }) => branch === stars.horse.branch)}. 일하는 자리나 사는 자리가 움직이는 해: ${yearsWith(({ clashes }) => clashes.includes("월지") || clashes.includes("일지"))}`, basis: "『연해자평』 역마, 충" },
-    { id: "charm", title: isAdult ? "인기와 매력" : "친구와 재주", value: `도화는 ${seatText(stars.flower)}. 도화가 드는 해: ${yearsWith(({ branch }) => branch === stars.flower.branch)}. 화개는 ${seatText(stars.canopy)}`, basis: "『삼명통회』 함지, 『연해자평』 화개" },
-    { id: "noble", title: "귀인", value: `천을귀인은 ${seatText(stars.noble)}. 귀인이 드는 해: ${yearsWith(({ branch }) => nobleBranches[analysis.dayMaster.stem].includes(branch))}`, basis: "『삼명통회』 천을귀인" },
-    isAdult && { id: "meeting", title: "인연이 드는 해", value: bestYears(readMeetingYears(analysis, years), 3).map(meetingText).join(", ") || "앞으로 10년 안에는 뚜렷한 해가 없음", basis: "십성, 일지 육합" },
-    isAdult && { id: "children", title: "자녀 노래", value: children ? `자녀를 뜻하는 ${children.element}의 기운이 태어난 시에서 ${children.stage}. 옛 노래의 수는 ${children.count}. 순서는 ${children.order}` : "태어난 시를 몰라 셀 수 없음", basis: "『자평진전』이 실은 장생목욕가, 『연해자평』 논자식" },
-    { id: "body", title: "건강", value: `가장 많은 오행: ${organs(body.many)}. 겉에 없는 오행: ${organs(body.none) || "없음"}`, basis: "오행의 장부 짝" },
-    { id: "hazard", title: "조심할 곳", value: body.hazard ? `${body.hazard}(${elementHazards[body.hazard]}). 겉에 둘 이상 있고 부담스러운 기운` : "따로 짚을 곳 없음", basis: "오행의 물상" },
-    { id: "late", title: "말년", value: `${hourText}. 예순 무렵부터의 대운: ${lateCycles.map((cycle) => `만 ${topicAge(analysis, cycle.yearStart)}~${topicAge(analysis, cycle.yearStart) + 9}세 ${cycle.pillar} ${readFlow(parsePillar(cycle.pillar), analysis.dayMaster, analysis.pillars, analysis.classic.gods).label}`).join(", ") || "계산한 값이 없음"}`, basis: "시주, 대운" },
-    { id: "token", title: "행운의 색과 방향, 숫자", value: analysis.needs.targets.map((element) => `${element}(${elementTokens[element]})`).join(", "), basis: "용신, 오행의 색과 방위, 하도의 수" },
+    isAdult && {
+      id: "wealth", title: "재산 늘리기", lead: `${withParticle(wealth.lean, "이", "가")} 어울립니다.`,
+      lines: [`돈의 모양: ${wealth.shape}`, `${wealth.why}입니다.`, yearLine("돈이 반갑게 드는 해", gain), yearLine("사람 때문에 나가기 쉬운 해", leak)],
+      value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. 돈이 반갑게 드는 해: ${listYears(gain)}. 사람 때문에 나가기 쉬운 해: ${listYears(leak)}`, basis: "십성",
+    },
+    {
+      id: "months", title: "달마다의 흐름", lead: "", lines: [],
+      value: `적힌 날부터 한 달씩. ${months.map(({ year, from, pillar, meets, flow }) => {
+        const seats = meets.clashes.filter((seat) => ["월지", "일지"].includes(seat));
+        return `${year}년 ${Number(from.slice(5, 7))}월 ${Number(from.slice(8))}일부터 ${pillar} ${flow.label}(${meets.letters.map(({ group }) => group).join("·")}${seats.length ? `, ${seats.join("·")}와 충` : ""})`;
+      }).join(", ")}`, basis: "월주, 대운과 세운에 쓰는 판정",
+    },
+    {
+      id: "document", title: isAdult ? "문서와 계약" : "공부와 자격",
+      lead: papers.length ? `${leadYears(papers)}에 ${paperName} 운이 반갑게 듭니다.` : checks.length ? `${leadYears(checks)}에는 ${isAdult ? "계약서를 한 번 더 살피세요" : "공부가 무겁게 느껴질 수 있습니다"}.` : stars.literary.seats.length ? "글과 배움을 돕는 기운을 타고났습니다." : "",
+      lines: [yearLine(`${paperName}가 반갑게 드는 해`, papers), yearLine("한 번 더 살필 해", checks), seatLine("글과 배움을 돕는 문창귀인", stars.literary)],
+      value: `문서가 반갑게 드는 해: ${listYears(papers)}. 문서를 한 번 더 살필 해: ${listYears(checks)}. 문창귀인은 ${seatText(stars.literary)}`, basis: "십성, 『명리탐원』 문창",
+    },
+    {
+      id: "move", title: "이동과 여행",
+      lead: travels.length ? `${leadYears(travels)}에 움직일 기운이 듭니다.` : stars.horse.seats.length ? "타고나기를 돌아다니는 기운이 있습니다." : "",
+      lines: [seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves)],
+      value: `역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충",
+    },
+    {
+      id: "charm", title: isAdult ? "인기와 매력" : "친구와 재주",
+      lead: stars.flower.seats.length ? "타고나기를 사람을 끄는 기운이 있습니다." : stars.canopy.seats.length ? "혼자 파고드는 재주의 기운이 있습니다." : flowers.length ? `${leadYears(flowers)}에 사람을 끄는 기운이 듭니다.` : "",
+      lines: [seatLine("사람을 끄는 기운인 도화", stars.flower), yearLine("도화가 드는 해", flowers), seatLine("혼자 파고드는 기운인 화개", stars.canopy)],
+      value: `도화는 ${seatText(stars.flower)}. 도화가 드는 해: ${listYears(flowers)}. 화개는 ${seatText(stars.canopy)}`, basis: "『삼명통회』 함지, 『연해자평』 화개",
+    },
+    {
+      id: "noble", title: "귀인",
+      lead: stars.noble.seats.length ? "돕는 사람을 타고난 사주입니다." : nobles.length ? `${leadYears(nobles)}에 돕는 사람이 드는 기운이 있습니다.` : "",
+      lines: [seatLine("돕는 사람을 뜻하는 천을귀인", stars.noble), yearLine("귀인이 드는 해", nobles)],
+      value: `천을귀인은 ${seatText(stars.noble)}. 귀인이 드는 해: ${listYears(nobles)}`, basis: "『삼명통회』 천을귀인",
+    },
+    isAdult && {
+      id: "meeting", title: "인연이 드는 해", lead: meetings.length ? `${leadYears(meetings)}에 인연의 기운이 듭니다.` : "",
+      lines: meetings.map(meetingText), value: meetings.map(meetingText).join(", ") || "앞으로 10년 안에는 뚜렷한 해가 없음", basis: "십성, 일지 육합",
+    },
+    isAdult && {
+      id: "children", title: "자녀 노래", lead: children ? childrenLead(children) : "",
+      lines: children ? [`자녀를 뜻하는 ${children.element}의 기운이 태어난 시에서 ${children.stage}의 자리입니다.`, "옛날 집안의 수라 재미로 보는 값입니다."] : ["태어난 시를 알면 볼 수 있습니다."],
+      value: children ? `자녀를 뜻하는 ${children.element}의 기운이 태어난 시에서 ${children.stage}. 옛 노래의 수는 ${children.count}. 순서는 ${children.order}` : "태어난 시를 몰라 셀 수 없음", basis: "『자평진전』이 실은 장생목욕가, 『연해자평』 논자식",
+    },
+    {
+      id: "body", title: "건강", lead: `${organNames(body.none.length ? body.none : body.many)} 쪽을 챙기세요.`,
+      lines: [`가장 많은 오행: ${organs(body.many)}`, `겉에 없는 오행: ${organs(body.none) || "없음"}`, "전통 오행의 짝이며 건강 상태를 판단하는 값이 아닙니다."],
+      value: `가장 많은 오행: ${organs(body.many)}. 겉에 없는 오행: ${organs(body.none) || "없음"}`, basis: "오행의 장부 짝",
+    },
+    {
+      id: "hazard", title: "조심할 곳", lead: body.hazard ? `${withParticle(elementHazards[body.hazard], "을", "를")} 조심하세요.` : "",
+      lines: body.hazard ? [`${withParticle(body.hazard, "이", "가")} 겉에 둘 이상 있고, 이 사람에게 부담스러운 기운입니다.`] : [],
+      value: body.hazard ? `${body.hazard}(${elementHazards[body.hazard]}). 겉에 둘 이상 있고 부담스러운 기운` : "따로 짚을 곳 없음", basis: "오행의 물상",
+    },
+    {
+      id: "late", title: "말년", lead: lateCycles.length ? `예순 무렵부터의 흐름은 ${lateCycles.map(({ label }) => label).join(", ")}입니다.` : "",
+      lines: [...lateCycles.map(({ from, pillar, label }) => `만 ${from}~${from + 9}세 ${pillar} 대운: ${label}`), hour ? `말년을 뜻하는 태어난 시의 십성: ${hourGods.join(", ")}` : "태어난 시를 알면 더 볼 수 있습니다."],
+      value: `${hour ? `시주 ${hour.stem}${hour.branch}, 천간 ${hourGods[0]}, 지지 ${hourGods[1]}` : "태어난 시를 몰라 시주는 볼 수 없음"}. 예순 무렵부터의 대운: ${lateCycles.map(({ from, pillar, label }) => `만 ${from}~${from + 9}세 ${pillar} ${label}`).join(", ") || "계산한 값이 없음"}`, basis: "시주, 대운",
+    },
+    {
+      id: "token", title: "행운의 색과 방향, 숫자", lead: `${targets.map((element) => elementTokens[element].split(", ").slice(0, 2).join("과 ")).join(", ")}입니다.`,
+      lines: targets.map((element) => `${element}: ${elementTokens[element]}`),
+      value: targets.map((element) => `${element}(${elementTokens[element]})`).join(", "), basis: "용신, 오행의 색과 방위, 하도의 수",
+    },
   ].filter(Boolean);
 }
 
@@ -149,10 +226,29 @@ function readPairTopics(mine, theirs, relation) {
   const known = children.filter(Boolean);
   const counts = known.map(({ count }) => count).sort((x, y) => x - y);
   const wealth = people.map(readWealth);
+  const oneLine = (items) => leadYears(bestYears(items, 2)) || "뚜렷한 해 없음";
+  const range = counts.length ? (counts[0] === counts.at(-1) ? `${counts[0]}` : `${counts[0]}에서 ${counts.at(-1)}`) : "";
+  const most = counts.at(-1), least = counts[0];
+  const who = ["나", "상대"];
   return [
-    { id: "wedding", title: relation === "부부" ? "두 사람이 가까워지는 해" : relation === "썸" ? "인연이 깊어지는 해" : "결혼 시기", value: shared.length ? `두 사람 모두 인연의 신호가 있는 해: ${shared.map((item) => `${item.year}년(나 ${item.mine.signs.join(", ")} / 상대 ${item.theirs.signs.join(", ")})`).join(", ")}` : `앞으로 10년 안에 신호가 겹치는 해는 없음. 나: ${alone(a)}. 상대: ${alone(b)}`, basis: "십성, 일지 육합" },
-    relation !== "썸" && children.length && { id: "children", title: "자녀 노래", value: known.length ? `${children.map((item, index) => `${index ? "상대" : "나"}: ${item ? `옛 노래의 수 ${item.count}(${item.stage}), ${item.order}` : "태어난 시를 모름"}`).join(" / ")}. 두 사람을 합쳐 보면 ${counts[0] === counts.at(-1) ? counts[0] : `${counts[0]}에서 ${counts.at(-1)}`}` : "두 사람 모두 태어난 시를 몰라 셀 수 없음", basis: "『자평진전』이 실은 장생목욕가, 『연해자평』 논자식" },
-    { id: "wealth", title: "함께 모으는 재산", value: `나: ${wealth[0].shape}, ${wealth[0].lean} / 상대: ${wealth[1].shape}, ${wealth[1].lean}`, basis: "십성" },
+    {
+      id: "wedding", title: relation === "부부" ? "두 사람이 가까워지는 해" : relation === "썸" ? "인연이 깊어지는 해" : "결혼 시기",
+      lead: shared.length ? `${leadYears(shared)}에 두 사람의 인연이 함께 듭니다.` : `앞으로 10년 안에 겹치는 해는 없고, 나는 ${oneLine(a)}, 상대는 ${oneLine(b)}입니다.`,
+      lines: shared.length ? shared.map((item) => `${item.year}년: 나 ${item.mine.signs.join(", ")} / 상대 ${item.theirs.signs.join(", ")}`) : [`나: ${alone(a)}`, `상대: ${alone(b)}`],
+      value: shared.length ? `두 사람 모두 인연의 신호가 있는 해: ${shared.map((item) => `${item.year}년(나 ${item.mine.signs.join(", ")} / 상대 ${item.theirs.signs.join(", ")})`).join(", ")}` : `앞으로 10년 안에 신호가 겹치는 해는 없음. 나: ${alone(a)}. 상대: ${alone(b)}`, basis: "십성, 일지 육합",
+    },
+    relation !== "썸" && children.length && {
+      id: "children", title: "자녀 노래",
+      lead: !known.length ? "" : !most ? "옛 노래로는 늦게 얻거나 하나를 귀하게 여기는 자리입니다." : `옛 노래로 세면 자녀는 ${least && least !== most ? `${least}~${most}` : most}명입니다.`,
+      lines: known.length ? [...children.map((item, index) => `${who[index]}: ${item ? childrenLead(item) : "태어난 시를 알면 볼 수 있습니다."}`), "옛날 집안의 수라 재미로 보는 값입니다."] : ["두 사람 가운데 한 사람이라도 태어난 시를 알면 볼 수 있습니다."],
+      value: known.length ? `${children.map((item, index) => `${who[index]}: ${item ? `옛 노래의 수 ${item.count}(${item.stage}), ${item.order}` : "태어난 시를 모름"}`).join(" / ")}. 두 사람을 합쳐 보면 ${range}` : "두 사람 모두 태어난 시를 몰라 셀 수 없음", basis: "『자평진전』이 실은 장생목욕가, 『연해자평』 논자식",
+    },
+    {
+      id: "wealth", title: "함께 모으는 재산",
+      lead: wealth[0].lean === wealth[1].lean ? `두 사람 모두 ${withParticle(wealth[0].lean, "이", "가")} 어울립니다.` : `나는 ${wealth[0].lean}, 상대는 ${withParticle(wealth[1].lean, "이", "가")} 어울립니다.`,
+      lines: wealth.map(({ shape, why }, index) => `${who[index]}: ${shape}. ${why}입니다.`),
+      value: `나: ${wealth[0].shape}, ${wealth[0].lean} / 상대: ${wealth[1].shape}, ${wealth[1].lean}`, basis: "십성",
+    },
   ].filter(Boolean);
 }
 
