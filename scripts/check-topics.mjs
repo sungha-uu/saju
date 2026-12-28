@@ -39,7 +39,9 @@ for (let year = 1950; year <= 2005; year += 5) {
     assert.equal(hobby.names.length, hobby.elements.length ** 2);
     // 행운의 색과 숫자는 부담스러운 오행에서 고르지 않는다.
     const token = topics.find(({ id }) => id === "token");
-    assert.deepEqual([...token.lines].map((line) => line[0]), [...hobby.elements]);
+    assert.deepEqual([...token.lines].map((line) => line.split(" ")[0]), [...hobby.elements].map((element) => ({ 목: "나무", 화: "불", 토: "흙", 금: "쇠", 수: "물" })[element]));
+    // 화면의 글에는 풀어 주지 않은 용어를 쓰지 않는다.
+    for (const { id, lead, lines } of topics) assert.doesNotMatch([lead, ...lines].join(" "), /비겁|식상|재성|관성|인성|정재|편재|천간|지지|일간|용신|재다신약|이 사람에게는|대운/, id);
     const temper = readTemper(analysis);
     assert.equal(topics.length, 15 + [temper.many.length || temper.none.length || temper.isChief, grip, grip, readKitchen(analysis), gifts.seat || gifts.hands].filter(Boolean).length);
     assert.equal(topics.some(({ id }) => id === "business"), Boolean(grip));
