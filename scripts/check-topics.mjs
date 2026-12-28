@@ -53,6 +53,9 @@ for (let year = 1950; year <= 2005; year += 5) {
     }
     assert.doesNotMatch(JSON.stringify(topics), /undefined|NaN|null|\[object/);
     const wealth = readWealth(analysis), children = readChildren(analysis), stars = readStars(analysis);
+    // 재성이 토로 드러난 사람은 부동산, 재다신약은 사고팔거나 굴리는 쪽을 권하지 않는다.
+    if (wealth.why.includes("재성이 곧 땅")) assert.match(wealth.lean, /부동산/);
+    if (grip) assert.doesNotMatch(wealth.lean, /사고파는|굴리는/);
     add("돈의 모양", wealth.shape);
     add("재산", wealth.lean);
     add("자녀 노래", children.count);

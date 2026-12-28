@@ -78,12 +78,15 @@ function readWealth(analysis) {
   const steady = countTenGod(analysis, "정재"), moving = countTenGod(analysis, "편재"), talent = countGroup(analysis, "식상");
   const seal = elementOfGroup(analysis.dayMaster.element, "인성");
   const verdictOf = (element) => judgeElement(analysis.classic.gods, element);
-  const land = Math.sign(verdictOf("토").value + verdictOf(seal).value);
+  // 재성이 토인 사람은 돈이 곧 땅이다. 재다신약이면 굴리거나 사고파는 쪽 대신 묶어 두는 쪽을 권한다.
+  const isLandMoney = elementOfGroup(analysis.dayMaster.element, "재성") === "토" && steady + moving > 0;
+  const isHeavy = isWealthHeavy(analysis), rolls = moving > steady && !isHeavy;
+  const land = isLandMoney || verdictOf("토").value + verdictOf(seal).value > 0;
   const shape = !steady && !moving ? (talent ? "재주로 버는 돈" : "겉에 드러난 돈이 없음") : steady > moving ? "쌓는 돈" : moving > steady ? "굴리는 돈" : "쌓는 돈과 굴리는 돈이 반씩";
-  const lean = land > 0
-    ? moving > steady ? "큰 땅이나 상가처럼 굴리는 부동산" : "집과 땅처럼 오래 쥐는 부동산"
-    : moving > steady ? "주식처럼 사고파는 돈" : steady ? "예금과 연금처럼 꾸준히 쌓는 돈" : talent ? "내 기술과 가게처럼 재주에 들이는 돈" : "빚 없이 지키는 저축";
-  return { shape, lean, why: `정재 ${steady}개, 편재 ${moving}개, 식상 ${talent}개. 땅을 뜻하는 토는 ${verdictOf("토").verdict}, 문서를 뜻하는 인성(${seal})은 ${verdictOf(seal).verdict}` };
+  const lean = land
+    ? rolls ? "큰 땅이나 상가처럼 굴리는 부동산" : "집과 땅처럼 오래 쥐는 부동산"
+    : rolls ? "주식처럼 사고파는 돈" : steady || moving ? "예금과 연금처럼 꾸준히 쌓는 돈" : talent ? "내 기술과 가게처럼 재주에 들이는 돈" : "빚 없이 지키는 저축";
+  return { shape, lean, why: `정재 ${steady}개, 편재 ${moving}개, 식상 ${talent}개. ${isLandMoney ? "돈을 뜻하는 재성이 곧 땅을 뜻하는 토입니다. " : ""}${isHeavy ? "돈을 쥘 힘이 약해 묶어 두는 쪽이 낫습니다. " : ""}땅을 뜻하는 토는 ${verdictOf("토").verdict}, 문서를 뜻하는 인성(${seal})은 ${verdictOf(seal).verdict}` };
 }
 
 // 재다신약인 사람의 돈과 힘. 돈은 재성이 드는 해, 힘은 비겁과 인성이 드는 해로 보고, 지지가 비겁이면 뿌리가 생겨 쥘 힘이 있는 해로 본다.
