@@ -31,9 +31,10 @@ for (let year = 1950; year <= 2005; year += 5) {
     const analysis = await analyzeAt({ birthDate: days[index].date, birthTime: `${String(((index / 6) * 5) % 24).padStart(2, "0")}:30`, gender: index % 4 < 2 ? "남성" : "여성" });
     charts.push(analysis);
     const topics = readTopics(analysis, terms);
-    for (const { id, lead, lines } of topics) assert.ok(typeof lead === "string" && Array.isArray(lines) && (!lead || /[.]$/.test(lead)), id);
+    for (const { id, lead, lines, method } of topics) assert.ok(["전통", "우리 방식", "민속"].includes(method) && !/우리 방식/.test(lead + lines.join()) && typeof lead === "string" && Array.isArray(lines) && (!lead || /[.]$/.test(lead)), id);
     const grip = readGrip(analysis), gifts = readGifts(analysis), hobby = readHobby(analysis);
-    assert.equal(topics.length, 13 + [grip, gifts.seat || gifts.hands, hobby.length].filter(Boolean).length);
+    assert.equal(hobby.names.length, hobby.elements.length ** 2);
+    assert.equal(topics.length, 14 + [grip, gifts.seat || gifts.hands].filter(Boolean).length);
     if (grip) {
       assert.ok(grip.roots.length >= 1 && grip.money.length >= 1);
       assert.ok(!readYearMarks(analysis)(grip.roots[0].year).some(({ id }) => id === "loss"));
@@ -42,7 +43,7 @@ for (let year = 1950; year <= 2005; year += 5) {
     add("돈방석", gifts.seat ? "있음" : "없음");
     add("손재주", gifts.hands ? "있음" : "없음");
     add("밖이나 안", readOuting(analysis).side || "말하지 않음");
-    add("맞는 취미", hobby[0]?.group || "말하지 않음");
+    add("맞는 취미", hobby.names[0].name);
     const marksOf = readYearMarks(analysis);
     for (const { year, name } of readSamjae(analysis).years) assert.ok(marksOf(year).some((mark) => mark.label === name));
     for (let offset = 0; offset < 10; offset += 1) {
@@ -74,6 +75,10 @@ for (const [name, counts] of Object.entries(tally)) {
   console.log(`${name}: ${rows.map(([key, rate]) => `${key} ${rate.toFixed(1)}%`).join(", ")}`);
   if (["재산", "자녀 노래", "자녀 순서", "맞는 취미"].includes(name)) assert.ok(rows[0][1] < 50, `${name}이 한쪽으로 몰립니다.`);
 }
+
+// 취미 표는 문서와 같아야 한다.
+const ourDoc = readFileSync(new URL("../docs/our-harness.md", import.meta.url), "utf8");
+for (const { names } of charts.map(readHobby)) for (const { name } of names) for (const word of name.split(/와 |과 /)) assert.ok(ourDoc.includes(word), `${word}: docs/our-harness.md에 없습니다.`);
 
 const months = readMonths(charts[0], terms);
 const today = new Date();

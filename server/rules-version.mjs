@@ -10,8 +10,8 @@ const read = (path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "
 export const harnessPath = "docs/sayings-harness.md";
 
 const versionSection = /## 규칙 버전\n[\s\S]*?(?=\n## )/;
-const ruleFiles = ["docs/reading-rules.md", "docs/naming-rules.md", "docs/question-rules.md", "reading.js", "classic.js", "topics.js", "reading-data.js", "reading-sayings.js", "server/name-elements.mjs", "naming/birth-score.js"];
-const instructionNames = ["appReportInstructions", "soroVoice", "taeroVoice", "counselorTone", "sajuFields", "compatibilityFields", "evidenceNote", "nameNote", "dailyInstructions", "answerInstructions", "followUpNote", "sajuAnswerNote", "compatibilityAnswerNote", "dailyAnswerNote", "nameAnswerNote", "dayAnswerNote"];
+const ruleFiles = ["docs/our-harness.md", "docs/reading-rules.md", "docs/naming-rules.md", "docs/question-rules.md", "reading.js", "classic.js", "topics.js", "reading-data.js", "reading-sayings.js", "server/name-elements.mjs", "naming/birth-score.js"];
+const instructionNames = ["appReportInstructions", "soroVoice", "taeroVoice", "counselorTone", "methodNote", "sajuFields", "compatibilityFields", "evidenceNote", "nameNote", "dailyInstructions", "answerInstructions", "followUpNote", "sajuAnswerNote", "compatibilityAnswerNote", "dailyAnswerNote", "nameAnswerNote", "dayAnswerNote"];
 
 // AI에 넘길 때 쓴다. 버전 기록은 풀이 기준이 아니므로 뺀다.
 export function withoutVersionSection(doc) {

@@ -113,15 +113,21 @@ function readOuting(analysis) {
   return { side: "", why: "" };
 }
 
-// 용신이 이 사람에게 어느 십성인지 보고, 그 십성이 뜻하는 활동을 권한다. 취미마다 오행을 정한 옛 책은 찾지 못해 취미의 오행은 적지 않는다.
-const groupActivities = {
-  비겁: "사람들과 함께 몸을 쓰는 활동", 식상: "노래와 악기, 만들기처럼 표현하는 활동", 재성: "가꾸고 모아 결과가 눈에 보이는 활동",
-  관성: "규칙과 목표가 있는 활동", 인성: "읽고 배우며 마음을 쉬는 활동",
+// 오행별 취미. 줄은 오행, 칸은 비겁, 식상, 재성, 관성, 인성의 차례다. 『오행대의』에서 출발해 우리가 넓힌 표로, 근거는 docs/our-harness.md에 있다.
+const elementHobbies = {
+  목: ["등산 모임", "북 치기와 하모니카", "목공과 화분 가꾸기", "클라이밍", "숲길 산책과 책 읽기"],
+  화: ["댄스", "기타 연주와 사진", "요리와 베이킹", "달리기 대회", "영화와 공연 보기"],
+  토: ["축구와 족구", "노래와 도자기", "텃밭 가꾸기", "둘레길 완주", "캠핑과 흙길 걷기"],
+  금: ["헬스", "핸드벨과 금속 공예", "자전거 정비", "검도와 양궁", "음반 듣기"],
+  수: ["수영 모임", "플루트와 수채화", "낚시", "수영 기록 재기", "온천과 차 마시기"],
 };
-function readHobby(analysis) {
-  return readingGroupOrder.map((group) => ({ group, element: elementOfGroup(analysis.dayMaster.element, group) }))
-    .filter(({ element }) => analysis.needs.targets.includes(element) && judgeElement(analysis.classic.gods, element).verdict === "반가움")
-    .map((item) => ({ ...item, activity: groupActivities[item.group] }));
+// 반가운 용신의 오행과 그 오행이 뜻하는 십성이 모두 맞는 칸을 고른다. 두 기준이 엇갈려 반가운 용신이 없으면 계절로 본 첫 용신을 쓴다.
+function readHobby({ dayMaster, needs, classic: { gods } }) {
+  const welcome = needs.targets.filter((element) => judgeElement(gods, element).verdict === "반가움");
+  const elements = welcome.length ? [...welcome] : [gods.climate.first.element];
+  const groups = elements.map((element) => readingGroupOrder.find((group) => elementOfGroup(dayMaster.element, group) === element));
+  const names = elements.flatMap((element) => groups.map((group) => ({ element, group, name: elementHobbies[element][readingGroupOrder.indexOf(group)] })));
+  return { elements, groups, names, isSplit: !welcome.length };
 }
 
 function readChildren({ dayMaster, pillars, input }) {
@@ -222,7 +228,11 @@ function readYearMarks(analysis) {
   return (year) => rules.filter(([years]) => years.some((item) => item.year === year)).map(([, id, label, tone, text]) => ({ id, label, tone, text }));
 }
 
-// { id, title, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
+// 옛 책에서 그대로 나오는 것(전통), 근거에서 출발해 우리가 살을 붙인 것(우리 방식), 민간 풍속(민속)을 가른다. 문장에는 섞지 않고 method로만 준다.
+const topicMethods = { wealth: "우리 방식", grip: "우리 방식", months: "우리 방식", hobby: "우리 방식", hazard: "우리 방식", late: "우리 방식", wedding: "우리 방식", samjae: "민속" };
+const withMethod = (topic) => ({ method: topicMethods[topic.id] || "전통", ...topic });
+
+// { id, title, method, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
 // 어른에게만 맞는 주제는 만 19세부터 넣는다.
 function readTopics(analysis, terms) {
   const thisYear = new Date().getFullYear();
@@ -288,15 +298,19 @@ function readTopics(analysis, terms) {
       value: `${paperName}이 좋은 해: ${listYears(papers)}. ${paperName}이 ${checkName}: ${listYears(checks)}. ${paperWhy.map((line) => `${line} `).join("")}문창귀인은 ${seatText(stars.literary)}`, basis: "십성, 『명리탐원』 문창",
     },
     {
-      id: "move", title: "이동과 여행",
+      id: "move", title: "이동과 여행", ...(outing.side && !stars.horse.seats.length && { method: "우리 방식" }),
       lead: travels.length ? `${leadYears(travels)}에 이동수가 있습니다.` : outingLead,
       lines: [outing.side && `${outingLead} ${outing.why}.`, seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves), "움직이는 해는 좋고 나쁨이 아니라 변화가 생기는 해입니다."].filter(Boolean),
       value: `${outing.side ? `${outingLead} 까닭: ${outing.why}. ` : "안과 밖 어느 쪽이라고 할 근거는 없음. "}역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충, 십성",
     },
-    hobby.length && {
-      id: "hobby", title: "기운을 살리는 취미", lead: `${withParticle(hobby[0].activity, "이", "가")} 잘 맞습니다.`,
-      lines: [...hobby.map(({ group, element, activity }) => `${activity}: 이 사람에게 필요한 ${elementNature[element]} 기운이 ${group}입니다.`), "취미마다 오행이 정해져 있는 것은 아니고, 필요한 기운의 십성으로 본 것입니다."],
-      value: hobby.map(({ group, element, activity }) => `${activity}(용신 ${withParticle(element, "이", "가")} ${group})`).join(", "), basis: "용신의 십성. 활동으로 옮긴 말은 앱의 기준",
+    {
+      id: "hobby", title: "기운을 살리는 취미", lead: `${withParticle(hobby.names.filter((_, index) => index % (hobby.elements.length + 1) === 0).slice(0, 2).map(({ name }) => name).join(", "), "이", "가")} 잘 맞습니다.`,
+      lines: [
+        ...hobby.elements.map((element) => `${elementNature[element]} 기운의 취미: ${hobby.names.filter((item) => item.element === element).map(({ name }) => name).join(", ")}`),
+        `이 사람에게 필요한 기운은 ${hobby.elements.map((element, index) => `${elementNature[element]}(${hobby.groups[index]})`).join(", ")}입니다.`,
+        hobby.isSplit && "계절로 볼 때와 힘의 균형으로 볼 때 필요한 기운이 달라, 계절로 본 쪽을 따랐습니다.",
+      ].filter(Boolean),
+      value: `${hobby.names.map(({ element, name }) => `${name}(${element})`).join(", ")}. 필요한 기운: ${hobby.elements.map((element, index) => `${element}(${hobby.groups[index]})`).join(", ")}${hobby.isSplit ? ". 두 기준이 엇갈려 계절로 본 용신을 따름" : ""}`, basis: "용신과 십성, 『오행대의』에서 넓힌 오행별 취미",
     },
     {
       id: "charm", title: isAdult ? "인기와 매력" : "친구와 재주",
@@ -345,7 +359,7 @@ function readTopics(analysis, terms) {
       lines: targets.map((element) => `${element}: ${elementTokens[element]}`),
       value: targets.map((element) => `${element}(${elementTokens[element]})`).join(", "), basis: "용신, 오행의 색과 방위, 하도의 수",
     },
-  ].filter(Boolean);
+  ].filter(Boolean).map(withMethod);
 }
 
 // 두 사람. 인연의 해는 두 사람 모두에게 신호가 있는 해만 고른다.
@@ -388,7 +402,7 @@ function readPairTopics(mine, theirs, relation) {
       lines: [...wealth.map(({ shape, why }, index) => `${who[index]}: ${shape}. ${why}입니다.`), ...grips.map((grip, index) => grip && `${is[index]} 돈은 타고났지만 쥘 힘이 약합니다. ${leadYears(grip.roots)}에 쥘 힘이 생깁니다.`)].filter(Boolean),
       value: wealth.map(({ shape, lean }, index) => `${who[index]}: ${shape}, ${lean}${grips[index] ? `. 재다신약이라 돈이 들어오는 해(${listYears(grips[index].money)})와 쥘 힘이 생기는 해(${listYears(grips[index].roots)})를 나눠 봄. 쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grips[index])}` : ""}`).join(" / "), basis: "십성",
     },
-  ].filter(Boolean);
+  ].filter(Boolean).map(withMethod);
 }
 
-const topicsPrompt = (topics) => (topics.length ? `\n\n[더 보는 주제] 앞으로 10년의 해는 올해부터 센다\n${topics.map(({ title, value, basis }) => `- ${title}: ${value}. (근거: ${basis})`).join("\n")}` : "");
+const topicsPrompt = (topics) => (topics.length ? `\n\n[더 보는 주제] 앞으로 10년의 해는 올해부터 센다\n${topics.map(({ title, value, basis, method }) => `- ${title}: ${value}. (${method}, 근거: ${basis})`).join("\n")}` : "");
