@@ -21,6 +21,7 @@
 
 | 버전 | 날짜 | 바뀐 것 |
 |---|---|---|
+| 5.6 | 2026-12-29 | 음식 복과 간판을 달고 하는 사업이 함께 있으면 한 문단으로 이어 말함 |
 | 5.5 | 2026-12-29 | 하늘의 부엌인 천주로 음식 복을 말하고, 섞어 만드는 음식이 맞는 사주를 가림. 까닭은 자료의 말을 따르게 함 |
 | 5.4 | 2026-12-28 | 돈은 많은데 힘이 약한 사주에게 간판을 달고 하는 사업이 맞는다고 말함. 보통인 때에 좋은 쪽과 나쁜 쪽 가운데 어느 쪽이 더 센지 말함 |
 | 5.3 | 2026-12-28 | 출산 날짜 점수의 대운을 풀이와 같은 좋음, 보통, 나쁨으로 셈. 풀이 길이를 줄이고, 자료에 없는 말은 하지 않게 함 |
@@ -55,7 +56,7 @@
 | 1.1 | 2026-12-27 | 상담가가 마주 앉아 하는 말투로 바꿈 |
 | 1.0 | 2026-12-27 | 관운, 부모, 배우자 자리, 일, 자녀를 읽는 첫 규칙 |
 
-<!-- 규칙 지문 5.5 9204e7e6d2b4 -->
+<!-- 규칙 지문 5.6 8e421e5f8ddf -->
 
 이 문서, `docs/our-harness.md`, `docs/reading-rules.md`, `docs/naming-rules.md`, `docs/question-rules.md`, `reading.js`, `classic.js`, `topics.js`, `reading-data.js`, `reading-sayings.js`, `server/name-elements.mjs`, `server/saju-engine.mjs`의 AI 지시문, `app.js`의 `periodText`, `flowText`, `verdictPrompt`, `cautionText`, `lifeFlowPrompt`, `analyzeToday`, `todayPrompt`, `buildDailyPrompt` 가운데 하나라도 고치면 표 맨 위에 새 버전과 바뀐 것 한 줄을 더하고 `node scripts/check-rules-version.mjs --stamp`를 실행한다. 버전을 올리지 않으면 점검에서 걸린다. 말투나 조건을 고치면 뒷자리를, 풀이의 틀이 달라지면 앞자리를 올린다. 기록에는 누구의 사례인지 적지 않는다.
 
