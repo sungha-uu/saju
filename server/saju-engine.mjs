@@ -349,11 +349,11 @@ async function calculateBirthday(app, input) {
       `[화면에 추천한 날짜]\n${days.map((day, index) => `${dayFacts(app, day, best[index].times.slice(0, 3))}\n이 날짜의 이름 후보: ${day.naming.names.map((item) => `${item.name}(${item.hanja})`).join(", ")}`).join("\n\n")}`,
       `[달력의 점수] 위에 없는 날은 점수만 안다.\n${calendar.filter(({ score }) => score !== undefined).map(({ date, weekday, weeks, days: extraDays, score }) => `${date}(${weekday}) 임신 ${weeks}주 ${extraDays}일 ${score}점`).join(" / ")}`,
     ].filter(Boolean).join("\n\n"),
-    prompt: () => `출산 예정일이 ${dueDate}인 아기의 날짜 후보를 사주로 비교해 주세요. 오락용입니다. 출산 날짜는 의사가 정한다는 점을 먼저 밝히고, 수술이나 날짜 변경을 권하지 마세요.\n\n${days.map((day) => `[${day.date} ${day.times[0].start}~${day.times[0].end}, 임신 ${day.weeks}주 ${day.days}일]\n용신: ${day.times[0].yongshin}\n잘 맞는 항목 ${day.times[0].met}/${day.times[0].total}, 앱이 정한 점수 ${day.times[0].score}점\n잘 맞는 것: ${day.times[0].reasons.good.join(" ")}\n아쉬운 것: ${day.times[0].reasons.weak.join(" ")}\n이름 후보:\n${nameLines(day.naming)}`).join("\n\n")}`,
+    prompt: () => `출산 예정일이 ${dueDate}인 아기의 날짜 후보를 사주로 비교해 주세요. 오락용입니다. 출산 날짜는 의사가 정한다는 점을 먼저 밝히고, 수술이나 날짜 변경을 권하지 마세요.\n\n${days.map((day) => `[${day.date} ${day.times[0].start}~${day.times[0].end}, 임신 ${day.weeks}주 ${day.days}일]\n용신: ${day.times[0].yongshin}\n잘 맞는 항목 ${day.times[0].met}/${day.times[0].total}, 점수 ${day.times[0].score}점\n잘 맞는 것: ${day.times[0].reasons.good.join(" ")}\n아쉬운 것: ${day.times[0].reasons.weak.join(" ")}\n이름 후보:\n${nameLines(day.naming)}`).join("\n\n")}`,
   };
 }
 
-const scoreFacts = ({ start, end, score, parts, met, total }) => `${start}~${end}, 우리 앱의 점수 ${score}점(${parts.map(({ label, points, max }) => `${label} ${points}/${max}`).join(", ")}), 잘 맞는 항목 ${met}/${total}`;
+const scoreFacts = ({ start, end, score, parts, met, total }) => `${start}~${end}, 점수 ${score}점(${parts.map(({ label, points, max }) => `${label} ${points}/${max}`).join(", ")}), 잘 맞는 항목 ${met}/${total}`;
 const partFacts = (parts) => parts.map(({ label, points, max, detail }) => `  ${label}: ${points}/${max}점. ${detail}`);
 // 첫 시간만 사주까지 자세히 적는다. 나머지는 점수와 아쉬운 항목만 적어 자료를 줄인다.
 const dayFacts = (app, { date, weekday, weeks, days }, [first, ...others]) => [
@@ -393,7 +393,7 @@ function describeSaju(app, analysis) {
     usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
     pattern: { name: analysis.pattern.name, reason: analysis.pattern.reason },
     classic,
-    flowRule: showMethodTags ? app.flowRule : app.flowRule.replace("가져왔고, 좋음과 보통과 나쁨으로 나누는 방법은 우리 앱이 정한 것입니다.", "가져왔습니다."),
+    flowRule: app.flowRule,
     sections: [
       section("오행의 균형", reading.elementNotes),
       section(`일간의 힘: ${strength.label}`, reading.strengthNote),
@@ -537,6 +537,7 @@ const followUpNote = `
 - 앞에서 한 말과 어긋나지 않게 한다. 앞의 말이 자료의 값과 다르면 자료를 따르고, 바로잡는다고 한 문장으로 밝힌다.
 - 근거는 언제나 계산 자료다. 앞의 글에만 있고 자료에 없는 것을 새 근거로 삼지 않는다.
 - 병, 합격, 투자 결과, 임신, 이혼, 죽음은 예언하지 않는다. 자녀 수, 결혼 시기, 어울리는 재산은 [더 보는 주제]의 값과 기준 문서대로 재미로 답하고, 종목이나 사고팔 때는 말하지 않는다. 몸이 아프다는 말에는 진료를 권한다. 지난 일을 아는 것처럼 지어내거나 본인의 속마음과 동기를 짐작하지 않는다.
+- 둘 가운데 무엇이 맞는지 물으면 자료의 "어울리는 쪽"을 첫 문장에서 분명히 고른다. 맞지 않는 쪽은 "맞지 않는다"를 먼저 말하고 까닭을 붙이며, 해 볼 만하다거나 관심을 두라는 말로 열지 않는다.
 - 언제가 좋은지 물으면 자료에 있는 해, 달, 시간 안에서만 고르고, 좋음, 보통, 나쁨의 판정을 그대로 따른다. 상반기와 하반기, 몇 월인지 물으면 "달마다의 흐름"이 있을 때 그 판정으로 고르고, 해의 판정을 함께 말한다. 자료에 없는 때는 알 수 없다고 말하고, 입춘처럼 해가 바뀌는 때를 근거로 시기를 좁히지 않는다.`;
 const sajuAnswerNote = `
 - 상담가가 마주 앉아 답하듯 말한다. 타고난 모습을 처음부터 다시 풀지 않고, 질문과 이어지는 글자와 해만 짚는다. 나이는 만 나이로 쓴다. 배우자나 자녀의 성격처럼 상대의 사주가 있어야 아는 것은 말하지 않는다.`;
@@ -551,7 +552,7 @@ const nameAnswerNote = `
 const dayAnswerNote = `
 - **출산 날짜와 방법은 의사가 정한다.** 날짜를 고르거나 견주는 답에는 이 말을 한 문장 넣는다. 수술이나 유도분만을 권하지 않고, 날짜를 맞추려고 앞당기거나 미루라고 하지 않는다. 날짜가 아이의 운명을 정한다고 하지 않는다.
 - 몇 주가 안전한지, 수술해도 되는지, 증상이나 약을 물으면 사주로 답하지 않고 담당 의사에게 물어보라고 한다. 진통, 출혈, 양수, 태동 변화처럼 급할 수 있는 말이 있으면 맨 먼저 바로 병원에 연락하라고 말한다.
-- 점수는 우리 앱이 정한 식의 값이다. 왜 그 점수인지 물으면 자료의 항목별 점수(10점 만점)로 설명한다. 격국과 신살은 유파마다 보는 법이 다르다고 한 번 밝힌다. 부모와의 어울림은 자료에 있을 때만 말하고, 점수가 낮아도 부모와 아이가 안 맞는다고 하지 않는다. 몇 점 차이를 큰 차이처럼 말하지 않는다.
+- "우리 앱", "우리 방식", "앱이 정한"이라는 말을 답에 쓰지 않는다. 왜 그 점수인지 물으면 자료의 항목별 점수(10점 만점)로 설명한다. 격국과 신살은 유파마다 보는 법이 다르다고 한 번 밝힌다. 부모와의 어울림은 자료에 있을 때만 말하고, 점수가 낮아도 부모와 아이가 안 맞는다고 하지 않는다. 몇 점 차이를 큰 차이처럼 말하지 않는다.
 - 자세한 값이 없는 날은 점수만 말하고 까닭을 짐작하지 않는다.`;
 
 // 질문마다 비용이 들므로 기준 문서는 답에 필요한 절만 넣는다.
@@ -562,7 +563,7 @@ const answerRules = {
   compatibility: { note: followUpNote + compatibilityAnswerNote, file: "sayings-harness.md", sections: [...harnessBasics, "### 더 보는 주제", "### 두 사람을 겹쳐 볼 때", "## 태어난 시를 모를 때", "## 문구 원칙"], more: ourRules },
   daily: { note: followUpNote + dailyAnswerNote, file: "sayings-harness.md", sections: ["### 반가운 기운과 부담스러운 기운", "### 오늘의 운세", "## 문구 원칙"] },
   naming: { note: nameAnswerNote, file: "naming-rules.md", sections: ["## 1. 무엇을 채우나", "## 2. 고를 수 있는 조건", "## 3. 한자의 오행", "## 4. 소리의 오행", "## 5. 획수"] },
-  birthday: { note: dayAnswerNote, file: "naming-rules.md", sections: ["## 7. 출산 날짜", "### 우리 앱의 점수"] },
+  birthday: { note: dayAnswerNote, file: "naming-rules.md", sections: ["## 7. 출산 날짜", "### 날짜의 점수"] },
 };
 answerRules.namecheck = answerRules.naming;
 
@@ -667,7 +668,7 @@ const counselorTone = `
 
 // 시험용 표시. 풀이 문장과 섞이지 않게 주제의 맨 끝에 한 줄로 따로 둔다. showMethodTags가 false면 넣지 않는다.
 const methodNote = `
-- 문장 속에서는 "우리 방식"이나 "옛 책에"라고 말하지 않고 하나의 흐름으로 말한다. 대신 우리 방식인 것을 쓴 주제는 맨 끝에 빈 줄을 두고 "〔우리 방식〕 재산의 갈래, 오행별 취미"처럼 무엇이 그런지만 짧게 적은 줄을 하나 따로 둔다. 무엇인지는 자료의 [더 보는 주제]에 "우리 방식: " 다음에 적힌 말을 그대로 옮기고, 좋은 때, 보통인 때, 나쁜 때를 말했으면 "좋고 나쁨의 판정", 인생 흐름에서 콕 집을 나이를 말했으면 "콕 집은 나이"라고 적는다. 다른 말로 바꾸지 않는다. 그런 것이 없는 주제에는 이 줄을 넣지 않는다. 이 줄은 말하는 사람의 말투로 바꾸지 않는다.`;
+- 문장 속에서는 "우리 앱", "우리 방식", "앱이 정한", "옛 책에"라고 말하지 않고 하나의 흐름으로 말한다. 대신 우리 방식인 것을 쓴 주제는 맨 끝에 빈 줄을 두고 "〔우리 방식〕 재산의 갈래, 오행별 취미"처럼 무엇이 그런지만 짧게 적은 줄을 하나 따로 둔다. 무엇인지는 자료의 [더 보는 주제]에 "우리 방식: " 다음에 적힌 말을 그대로 옮기고, 인생 흐름에서 콕 집을 나이를 말했으면 "콕 집은 나이"라고 적는다. 다른 말로 바꾸지 않는다. 그런 것이 없는 주제에는 이 줄을 넣지 않는다. 이 줄은 말하는 사람의 말투로 바꾸지 않는다.`;
 
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `

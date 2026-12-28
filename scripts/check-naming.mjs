@@ -126,7 +126,7 @@ assert.deepEqual(askedDay.result.best.map(({ date }) => date), plain.best.map(({
 assert.doesNotMatch(askedDay.interpretPrompt, /undefined|NaN|\[object/);
 assert.match(askedDay.interpretPrompt, /출산 날짜와 방법은 의사가 정한다/);
 const looking = askedDay.interpretPrompt.match(/\[지금 보고 있는 날짜\][\s\S]*?(?=\n\n\[)/)[0];
-assert.ok(looking.includes(seenDay.date) && looking.includes(`${seenTime.start}~${seenTime.end}, 우리 앱의 점수 ${seenTime.score}점`));
+assert.ok(looking.includes(seenDay.date) && looking.includes(`${seenTime.start}~${seenTime.end}, 점수 ${seenTime.score}점`));
 
 const bad = [
   ["kept", { service: "naming", input: { ...base, ask: { question }, kept: [{ name: "하온", hanja: "<b>" }] } }],

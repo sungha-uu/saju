@@ -2,7 +2,7 @@
 // 기준과 근거는 docs/naming-rules.md의 "출산 날짜".
 const pointsPerItem = 10;
 const goodPoints = 8;
-export const scoreRule = "열 항목을 10점씩 더해 100점입니다. 부모 사주를 넣지 않으면 아홉 항목의 점수를 100점으로 맞춥니다. 무엇을 보는지는 명리학에서 전해 오는 기준이고, 10점으로 나누는 방법은 우리 앱이 정한 것입니다.";
+export const scoreRule = "열 항목을 10점씩 더해 100점입니다. 부모 사주를 넣지 않으면 아홉 항목의 점수를 100점으로 맞춥니다. 무엇을 보는지는 명리학에서 전해 오는 기준입니다.";
 
 const seatNames = { year: "연지", month: "월지", day: "일지", hour: "시지" };
 const stemSeatNames = { year: "연간", month: "월간", hour: "시간" };

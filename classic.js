@@ -184,24 +184,41 @@ function judgeByClimate({ climate }, element) {
   return noView;
 }
 
-// 힘의 균형 기준(억부): 약하면 돕는 비겁과 인성이, 강하면 덜어 내는 식상과 재성과 관성이 반갑다. 강약이 갈리면 판단하지 않는다.
+// 힘의 균형 기준(억부). 『천리명고』 「선운악운의 분석」을 따른다. 약하면 비겁과 인성이, 강하면 식상과 재성이 반갑다.
+// 관성은 무엇이 많아서 강하고 약한지에 따라 다르다. 인성이 많아 강하면 관성이 인성을 키워 부담이고, 식상이 많아 약하면 관성이 인성을 살려 반갑다.
 function judgeByBalance({ balance }, element) {
-  const helps = balance.helpers.includes(element);
-  if (balance.strength === "강한 편") return helps ? view(-1, "이미 넉넉한 힘을 더", ["보태", "보탭니다"]) : view(1, "넉넉한 힘을 알맞게", ["덜어 주", "덜어 줍니다"]);
-  if (balance.strength === "약한 편") return helps ? view(1, "모자란 힘을", ["보태 주", "보태 줍니다"]) : view(-1, "모자란 힘을 더", ["쓰게 하", "쓰게 합니다"]);
-  return noView;
+  const [peer, seal] = balance.helpers;
+  if (!balance.choices.length) return noView;
+  const isStrong = balance.strength === "강한 편", helps = balance.helpers.includes(element);
+  if (helps) return isStrong ? view(-1, "이미 넉넉한 힘을 더", ["보태", "보탭니다"]) : view(1, "모자란 힘을", ["보태 주", "보태 줍니다"]);
+  const relieves = view(1, "넉넉한 힘을 알맞게", ["덜어 주", "덜어 줍니다"]), drains = view(-1, "모자란 힘을 더", ["쓰게 하", "쓰게 합니다"]);
+  if (controlsElement[element] !== peer) return isStrong ? relieves : drains;
+  const sealName = withParticle(elementNature[seal], "을", "를");
+  const views = balance.choices.flatMap(({ because }) => because).map((heavy) => {
+    if (isStrong) return heavy === seal ? view(-1, `이미 많은 ${sealName} 더`, ["키우", "키웁니다"]) : relieves;
+    return feedsElement[peer] === heavy ? view(1, `힘을 보태 주는 ${sealName}`, ["살려 주", "살려 줍니다"]) : drains;
+  });
+  // 많은 쪽이 둘이고 책의 답이 서로 다르면 어느 쪽으로도 정하지 않는다.
+  return views.every(({ value }) => value === views[0].value) ? views[0] : { value: 0, parts: views };
 }
 
-// 두 기준을 무게 없이 나란히 본다. 한쪽이라도 반갑고 다른 쪽이 부담이 아니면 반가움, 서로 어긋나면 엇갈림이다.
+// 들어오는 오행이 반가운지. 『천리명고』처럼 힘의 균형으로 정하고, 계절은 『자평진전』의 "配氣候而互參之"대로 곁들여 말한다.
+// 강약을 단정하기 어려우면 힘으로 정할 수 없으므로 계절(조후)로 정한다. 두 기준을 더하지 않는다.
 function judgeElement(gods, element) {
-  const views = [judgeByClimate(gods, element), judgeByBalance(gods, element)].filter(({ value }) => value);
-  const value = Math.sign(views.reduce((sum, view) => sum + view.value, 0));
-  const verdict = value > 0 ? "반가움" : value < 0 ? "부담" : views.length ? "엇갈림" : "무난";
-  return { value, verdict, whys: views.map(({ value: sign, link, why }) => ({ good: sign > 0, link, why })) };
+  const climate = judgeByClimate(gods, element);
+  const isWeighed = gods.balance.choices.length > 0;
+  const main = isWeighed ? judgeByBalance(gods, element) : climate;
+  const parts = main.parts ?? (main.value ? [main] : []);
+  const verdict = main.value > 0 ? "반가움" : main.value < 0 ? "부담" : parts.length ? "엇갈림" : "무난";
+  return {
+    value: main.value, verdict,
+    whys: parts.map(({ value: sign, link, why }) => ({ good: sign > 0, link, why })),
+    season: isWeighed && climate.value ? { good: climate.value > 0, why: climate.why } : null,
+  };
 }
 
 const flowLabels = { 1: "좋음", 0: "보통", "-1": "나쁨" };
-const flowRule = "들어오는 두 글자를 하나씩 봅니다. 반가운 쪽이 많으면 좋음, 부담스러운 쪽이 많으면 나쁨, 서로 비기면 보통입니다. 반갑고 부담스러운 까닭은 계절(조후)과 힘의 균형(억부)이라는 전통 기준에서 가져왔고, 좋음과 보통과 나쁨으로 나누는 방법은 우리 앱이 정한 것입니다.";
+const flowRule = "들어오는 두 글자(천간과 지지)를 하나씩 봅니다. 둘 다 반가운 기운이면 좋음, 둘 다 부담스러운 기운이면 나쁨, 하나씩이면 보통입니다. 타고난 힘이 약하면 보태 주는 기운이, 넉넉하면 덜어 주는 기운이 반갑습니다. 힘을 단정하기 어려우면 태어난 계절에 필요한 기운으로 봅니다. 『명리약언』과 『천리명고』의 방법입니다.";
 const groupMatters = { 비겁: "나와 형제, 동료의 일", 식상: "재주와 표현, 새로 벌이는 일", 재성: "돈과 살림의 일", 관성: "직장과 책임의 일", 인성: "배움과 문서, 도움받는 일" };
 const seatMatters = { 연지: "집안과 어른의 자리", 월지: "일하는 자리", 일지: "사는 곳과 배우자의 자리", 시지: "자녀와 앞날의 자리" };
 
@@ -218,13 +235,14 @@ function readFlow(pillar, dayMaster, pillars, gods) {
   const { letters, clashes, unions } = readPeriod(pillar, dayMaster, pillars, gods);
   const level = Math.sign(letters.reduce((sum, { value }) => sum + value, 0));
   const label = flowLabels[level];
-  const reasonOf = (chars, { element, group, verdict, whys }) => {
+  const reasonOf = (chars, { element, group, verdict, whys, season }) => {
     const head = { 반가움: "반가운", 부담: "부담스러운", 엇갈림: "반가운 면과 부담스러운 면이 함께 있는", 무난: "크게 돕지도 부담되지도 않는" }[verdict];
     const [one, two] = [...whys].sort((a, b) => b.good - a.good);
     const because = two ? `${one.link}${verdict === "엇갈림" ? "지만" : "고"}, ${two.why}.` : one ? `${one.why}.` : "";
+    const seasonal = season && `${verdict !== "엇갈림" && season.good === whys[0].good ? "" : "다만 "}${season.why}.`;
     const last = chars.at(-1);
     const name = `${chars.length > 1 ? `${withParticle(chars[0], "과", "와")} ` : ""}${last}(${element})${withParticle(last, "은", "는").slice(1)}`;
-    return [`${name} ${chars.length > 1 ? "둘 다 " : ""}${head} ${elementNature[element]} 기운입니다.`, because, `${withParticle(groupMatters[group], "이", "가")} 들어옵니다.`].filter(Boolean).join(" ");
+    return [`${name} ${chars.length > 1 ? "둘 다 " : ""}${head} ${elementNature[element]} 기운입니다.`, because, seasonal, `${withParticle(groupMatters[group], "이", "가")} 들어옵니다.`].filter(Boolean).join(" ");
   };
   const [upper, lower] = letters;
   // 두 글자의 오행이 같으면 까닭도 같으므로 한 줄로 묶는다.

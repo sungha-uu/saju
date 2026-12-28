@@ -676,18 +676,19 @@ function flowText(analysis, pillar) {
 // 오행마다 왜 반갑거나 부담인지. 대운, 세운, 오늘의 글자에 적힌 판정의 까닭이다.
 function verdictPrompt(analysis) {
   return elementOrder.map((element) => {
-    const { verdict, whys } = judgeElement(analysis.classic.gods, element);
-    return `${element}: ${verdict}${whys.length ? ` (${whys.map(({ why }) => why).join(" / ")})` : ""}`;
+    const { verdict, whys, season } = judgeElement(analysis.classic.gods, element);
+    const because = [...whys.map(({ why }) => why), season && `곁들여 볼 계절: ${season.why}`].filter(Boolean);
+    return `${element}: ${verdict}${because.length ? ` (${because.join(" / ")})` : ""}`;
   }).join("\n");
 }
 
-// 재다신약인 사람에게 겁재는 돈을 함께 쥐어 줄 힘이라 손재수로 보지 않는다(『삼명통회』 권6 "財多身弱，遇之為奇").
+// 힘이 약한 사람에게 겁재는 돕는 글자라 손재수로 보지 않는다(『삼명통회』 권6 "財多身弱，遇之為奇，財弱身旺，見之為禍").
 // 손재수는 겁재가, 구설수는 원국에 관성이 드러난 사람에게 상관이 천간으로 들어올 때(상관견관)만 적는다.
 function cautionText(analysis, pillar) {
   const { letters, clashes } = readPeriod(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods);
   if (clashes.some((seat) => ["월지", "일지"].includes(seat))) return `${flowText(analysis, pillar)}, 조심할 점은 붙이지 않음`;
   const [upper] = letters;
-  const caution = upper.tenGod === "겁재" && !isWealthHeavy(analysis) ? "손재수" : upper.tenGod === "상관" && countGroup(analysis, "관성") ? "구설수" : letters.every(({ value }) => value < 0) ? "무리하지 말 것" : "";
+  const caution = upper.tenGod === "겁재" && peersCostMoney(analysis) ? "손재수" : upper.tenGod === "상관" && countGroup(analysis, "관성") ? "구설수" : letters.every(({ value }) => value < 0) ? "무리하지 말 것" : "";
   return `${flowText(analysis, pillar)}, 조심할 점 ${caution || "없음"}`;
 }
 
@@ -1328,7 +1329,7 @@ const nobleBranches = { 갑: "축미", 무: "축미", 경: "축미", 을: "자�
 const elementNumbers = { 수: [1, 6], 화: [2, 7], 목: [3, 8], 금: [4, 9], 토: [5, 10] };
 
 // 오늘 하루를 띠별 운세처럼 한마디로 부르는 말. 일진과 사주의 계산에서 나온 것만 쓰고, 앞에 있을수록 먼저 말한다.
-function todaySigns(day, stem, hasOfficial) {
+function todaySigns(day, stem, hasOfficial, hasCostlyPeers) {
   const [upper] = day.letters;
   const welcome = (group) => day.letters.some((letter) => letter.group === group && letter.value > 0);
   const near = (seats) => seats.filter((seat) => seat === "월지" || seat === "일지");
@@ -1340,7 +1341,7 @@ function todaySigns(day, stem, hasOfficial) {
     welcome("인성") && { name: "배움이 붙는 날", good: true, reason: "오늘 인성, 곧 배움과 문서의 기운이 반갑게 들어옵니다." },
     welcome("비겁") && { name: "내 편이 늘어나는 날", good: true, reason: "오늘 비겁, 곧 나와 동료의 기운이 반갑게 들어옵니다." },
     near(day.unions).length > 0 && { name: "사람과 잘 맞는 날", good: true, reason: `오늘의 지지 ${withParticle(day.branch, "이", "가")} ${near(day.unions).join(", ")}와 육합으로 어울립니다.` },
-    upper.tenGod === "겁재" && { name: "지갑을 닫을 날", good: false, reason: "오늘 천간이 겁재입니다. 전통에서 사람 때문에 돈이 나간다고 보는 기운입니다." },
+    upper.tenGod === "겁재" && hasCostlyPeers && { name: "지갑을 닫을 날", good: false, reason: "오늘 천간이 겁재입니다. 전통에서 사람 때문에 돈이 나간다고 보는 기운입니다." },
     upper.tenGod === "상관" && hasOfficial && { name: "말을 아낄 날", good: false, reason: "오늘 천간이 상관이고 사주에 관성이 있습니다(상관견관). 전통에서 말이 어긋나기 쉽다고 보는 기운입니다." },
     near(day.clashes).length > 0 && { name: "일정이 흔들리는 날", good: false, reason: `오늘의 지지 ${withParticle(day.branch, "이", "가")} ${near(day.clashes).join(", ")}와 충으로 부딪힙니다.` },
     day.letters.every(({ value }) => value < 0) && { name: "무리하지 말 날", good: false, reason: "오늘의 두 글자가 모두 이 사주에 부담스러운 기운입니다." },
@@ -1374,7 +1375,7 @@ function analyzeToday(analysis, todayDay, now) {
   const good = awake.filter((hour) => !near(hour) && hour.letters.every(({ value }) => value > 0));
   const bad = awake.filter((hour) => near(hour) || hour.letters.every(({ value }) => value < 0));
   const first = (list) => list.slice(0, 2).sort((a, b) => a.from - b.from);
-  return { pillars: today, signs: todaySigns(today[0], dayMaster.stem, countGroup(analysis, "관성") > 0), lucky: luckyNumbers(today[0], needs), hours, good: first(good.sort((a, b) => count(b, "용신") - count(a, "용신"))), bad: first(bad), hasTimeLeft: awake.length > 0 };
+  return { pillars: today, signs: todaySigns(today[0], dayMaster.stem, countGroup(analysis, "관성") > 0, peersCostMoney(analysis)), lucky: luckyNumbers(today[0], needs), hours, good: first(good.sort((a, b) => count(b, "용신") - count(a, "용신"))), bad: first(bad), hasTimeLeft: awake.length > 0 };
 }
 
 function todayPrompt(today, now) {

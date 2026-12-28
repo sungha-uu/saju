@@ -79,7 +79,7 @@
 
 구분은 [ACOG](https://pubmed.ncbi.nlm.nih.gov/24150030/), 39주 전에 의학적 이유 없이 낳지 않는다는 점은 [NICHD](https://www.nichd.nih.gov/ncmhep/initiatives/know-your-terms/moms)와 [국내 논문](https://synapse.koreamed.org/articles/1516087105)을 따른다. 날짜와 방법은 의사가 정한다는 안내를 항상 보인다.
 
-### 우리 앱의 점수
+### 날짜의 점수
 
 열 항목에 10점씩 매겨 더한다. 계산은 `naming/birth-score.js`에 있다. 8점 이상이면 "잘 맞는 항목"으로 센다. 부모 사주를 넣지 않으면 아홉 항목의 합을 100점으로 맞춘다. **무엇을 보는지는 전해 오는 방법이고, 10점으로 나누는 방법과 항목의 무게를 같게 둔 것은 우리 앱이 정한 것이라고 화면에 밝힌다.** 공인된 식은 찾지 못했다.
 

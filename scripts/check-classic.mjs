@@ -50,6 +50,13 @@ assert.deepEqual([water.count, water.onlyHidden, water.hidden.map(({ branch, ste
 assert.equal(chart("갑인 병인 갑인 갑자").strength.label, "강한 편");
 assert.equal(chart("경신 경진 병신 기축").strength.label, "약한 편");
 
+// 『천리명고』의 표: 관성은 무엇이 많아서 강하고 약한지에 따라 갈린다. 두 기준이 반대여도 힘으로 정한다.
+const verdictsOf = (text) => { const { gods } = chart(text); return Object.fromEntries(["목", "화", "토", "금", "수"].map((element) => [element, app.judgeElement(gods, element).verdict])); };
+assert.deepEqual(verdictsOf("임자 임자 갑자 병인"), { 목: "부담", 화: "반가움", 토: "반가움", 금: "부담", 수: "부담" });
+assert.deepEqual(verdictsOf("갑인 병인 갑인 갑자"), { 목: "부담", 화: "반가움", 토: "반가움", 금: "반가움", 수: "부담" });
+assert.deepEqual(verdictsOf("병오 갑오 갑오 병인"), { 목: "반가움", 화: "부담", 토: "부담", 금: "반가움", 수: "반가움" });
+assert.deepEqual(verdictsOf("무술 기미 갑진 무진"), { 목: "반가움", 화: "부담", 토: "부담", 금: "부담", 수: "반가움" });
+
 let total = 0;
 const labels = {};
 for (const year of [0, 13, 26, 39, 52]) for (const month of [1, 14, 27, 40, 53]) for (let day = 0; day < 60; day += 1) for (const hour of [3, 28, 41, 58]) {

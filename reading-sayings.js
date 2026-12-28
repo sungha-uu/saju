@@ -34,6 +34,9 @@ function isWealthHeavy(analysis) {
   return analysis.classic.strength.label === "약한 편" && groupPresence(analysis, "재성") === "강함";
 }
 
+// 겁재를 손재수로 볼 사람인지. 『삼명통회』 권6은 "財多身弱，遇之為奇，財弱身旺，見之為禍"라 해, 힘이 약한 사람에게 겁재는 돕는 글자다.
+const peersCostMoney = (analysis) => analysis.classic.strength.label !== "약한 편";
+
 function countTenGod(analysis, tenGod) {
   return Object.entries(analysis.pillars).reduce((sum, [seat, pillar]) => (pillar ? sum + (seat !== "day" && getTenGod(analysis.dayMaster, stemInfo(pillar.stem)) === tenGod) + (mainTenGod(analysis, seat) === tenGod) : sum), 0);
 }
@@ -42,8 +45,8 @@ function countTenGod(analysis, tenGod) {
 const sayingJobs = [
   { key: "연구개발", groups: ["인성", "식상"], text: "배우는 힘과 만들어 내는 힘이 함께 있어 연구, 개발, 기획처럼 파고들어 결과물을 내는 일이 맞습니다." },
   { key: "조직관리", groups: ["관성", "인성"], text: "책임과 배움이 이어져 공직, 관리, 자격이 필요한 일이 맞습니다." },
-  { key: "제작판매", groups: ["식상", "재성"], text: "만든 것을 돈으로 바꾸는 흐름이 있어 제작, 영업, 자기 사업이 맞습니다." },
-  { key: "경영재무", groups: ["재성", "관성"], text: "돈과 책임을 함께 다루는 힘이 있어 경영, 재무, 운영 관리가 맞습니다." },
+  { key: "제작판매", groups: ["식상", "재성"], text: "만든 것을 돈으로 바꾸는 흐름이 있어 제작, 영업, 자기 사업이 맞습니다.", heavyText: "재주로 만든 것을 돈으로 바꾸는 흐름이 있습니다. 다만 혼자 다 쥘 힘이 약해, 사업을 크게 벌이기보다 손과 기술로 꾸준히 버는 일이 맞습니다." },
+  { key: "경영재무", groups: ["재성", "관성"], text: "돈과 책임을 함께 다루는 힘이 있어 경영, 재무, 운영 관리가 맞습니다.", heavyText: "돈과 책임을 함께 다루는 자리와 이어집니다. 다만 혼자 다 쥘 힘이 약해, 직접 경영하기보다 맡은 몫이 분명한 재무나 운영 일이 맞습니다." },
 ];
 
 const readingSayings = [
@@ -52,6 +55,8 @@ const readingSayings = [
     title: "관운(보직·승진)",
     judge(analysis) {
       const key = groupPresence(analysis, "관성");
+      // 관성이 강해도 감당할 힘이 약하면 자리가 짐이 된다.
+      if (key === "강함" && analysis.classic.strength.label === "약한 편") return { key: "강하지만 버거움", text: "벼슬과 자리를 뜻하는 관성은 강한데 그것을 감당할 힘이 약합니다. 보직이나 승진의 자리는 들어오지만 책임이 버겁게 느껴지기 쉬우니, 도와줄 사람과 자격을 먼저 갖추고 맡는 것이 맞습니다." };
       const text = {
         약함: "벼슬과 자리를 뜻하는 관성이 겉으로 드러나지 않습니다. 흔히 관운이 약하다고 하는 모습으로, 부서장 같은 보직이나 승진, 공직의 승급과는 인연이 크지 않다고 봅니다. 직장을 못 다닌다는 뜻이 아니라, 자리보다 전문성으로 인정받는 쪽이 맞는다는 뜻입니다.",
         보통: "벼슬과 자리를 뜻하는 관성이 무난하게 있습니다. 보직이나 승진은 맡은 역할이 분명할 때 따라오는 편으로 봅니다.",
@@ -93,10 +98,12 @@ const readingSayings = [
     judge(analysis) {
       const count = (group) => countGroup(analysis, group);
       const sum = (job) => job.groups.reduce((total, group) => total + count(group), 0);
-      const match = sayingJobs
+      const matches = sayingJobs
         .filter(({ groups: [main, helper] }) => groupPresence(analysis, main) === "강함" && count(helper))
-        .sort((a, b) => sum(b) - sum(a))[0];
-      if (match) return { key: match.key, text: match.text };
+        .sort((a, b) => sum(b) - sum(a));
+      // 글자 수가 같으면 하나를 고를 근거가 없으므로 모두 말한다.
+      const best = matches.filter((job) => sum(job) === sum(matches[0]));
+      if (best.length) return { key: best[0].key, text: best.map((job) => (isWealthHeavy(analysis) && job.heavyText) || job.text).join(" ") };
       // 가장 많은 십성이 여럿이면 태어난 달의 십성을 앞세운다.
       const season = readingTenGodGroups[mainTenGod(analysis, "month")];
       const top = [...readingGroupOrder].sort((a, b) => count(b) - count(a) || (b === season) - (a === season))[0];
@@ -112,8 +119,8 @@ const readingSayings = [
       const presence = groupPresence(analysis, star);
       const lines = {
         약함: `자녀를 뜻하는 ${star}이 드러나지 않습니다. 흔히 자녀운이 크지 않다고 하는 모습입니다. 자녀가 없다는 뜻이 아니며, 자녀를 대하는 태도는 이것만으로 알 수 없습니다.`,
-        보통: `자녀를 뜻하는 ${star}이 무난하게 있어 적당한 거리에서 챙기는 편으로 봅니다.`,
-        강함: `자녀를 뜻하는 ${star}이 강해 자녀에게 마음과 힘을 많이 쓰는 편으로 봅니다.`,
+        보통: `자녀를 뜻하는 ${star}이 무난하게 있습니다. 자녀와의 인연도 무난한 편으로 봅니다.`,
+        강함: `자녀를 뜻하는 ${star}이 강합니다. 흔히 자녀와의 인연이 깊다고 하는 모습입니다. 자녀를 대하는 태도는 이것만으로 알 수 없습니다.`,
       };
       const seat = mainTenGod(analysis, "hour");
       const seatText = seat ? ` 자녀 자리인 태어난 시에는 ${readingGroups[readingTenGodGroups[seat]].name}이 있습니다.` : "";
