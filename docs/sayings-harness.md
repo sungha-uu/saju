@@ -12,6 +12,7 @@
 
 | 버전 | 날짜 | 바뀐 것 |
 |---|---|---|
+| 3.5 | 2026-12-28 | 작명 질문의 답에서 오행을 셈하는 방법은 물었을 때만 설명함 |
 | 3.4 | 2026-12-28 | 다섯 화면 모두 결과 아래에서 질문을 받아, 화면의 값과 앞선 풀이를 근거로 물은 것에만 답함 |
 | 3.3 | 2026-12-28 | 흐름의 판정을 좋음, 보통, 나쁨으로 줄이고 보통에도 까닭을 말함 |
 | 3.2 | 2026-12-28 | 대운과 해마다의 흐름을 다섯 단계로 나누고 까닭을 함께 말함 |
@@ -29,7 +30,7 @@
 | 1.1 | 2026-12-27 | 상담가가 마주 앉아 하는 말투로 바꿈 |
 | 1.0 | 2026-12-27 | 관운, 부모, 배우자 자리, 일, 자녀를 읽는 첫 규칙 |
 
-<!-- 규칙 지문 3.4 60b4d0fd5378 -->
+<!-- 규칙 지문 3.5 fca14049265b -->
 
 이 문서, `docs/reading-rules.md`, `docs/naming-rules.md`, `docs/question-rules.md`, `reading.js`, `classic.js`, `reading-data.js`, `reading-sayings.js`, `server/name-elements.mjs`, `server/saju-engine.mjs`의 AI 지시문, `app.js`의 `periodText`, `flowText`, `verdictPrompt`, `cautionText`, `lifeFlowPrompt`, `analyzeToday`, `todayPrompt`, `buildDailyPrompt` 가운데 하나라도 고치면 표 맨 위에 새 버전과 바뀐 것 한 줄을 더하고 `node scripts/check-rules-version.mjs --stamp`를 실행한다. 버전을 올리지 않으면 점검에서 걸린다. 말투나 조건을 고치면 뒷자리를, 풀이의 틀이 달라지면 앞자리를 올린다. 기록에는 누구의 사례인지 적지 않는다.
 
