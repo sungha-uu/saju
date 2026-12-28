@@ -479,7 +479,7 @@ function readTopics(analysis, terms) {
       value: body.hazard ? `${body.hazard}(${elementHazards[body.hazard]}). 겉에 둘 이상 있고 부담스러운 기운` : "따로 짚을 곳 없음", basis: "오행의 물상",
     },
     {
-      id: "samjae", title: "삼재(민속)",
+      id: "samjae", title: "삼재",
       lead: samjaeNear ? `${samjae.isNow ? "올해는" : "내년은"} ${samjaeNear.name}입니다. ${samjaeNear.advice}` : `지금은 삼재가 아니고, 다음 삼재는 ${samjae.years[0].year}~${samjae.years[2].year}년입니다.`,
       lines: [...samjae.years.map(({ year, name, advice }) => `${year}년 ${name}: ${advice}`), "띠만 보는 민간 풍속이라 대운과 세운의 좋음, 보통, 나쁨에는 넣지 않습니다."],
       value: `${samjae.isNow ? "지금 삼재에 들어 있음" : "지금은 삼재가 아님"}. ${samjae.isNow ? "이번" : "다음"} 삼재: ${samjaeText}. 띠만 보는 민간 풍속이라 대운과 세운의 판정에는 넣지 않음`, basis: "『동국세시기』, 『한국민족문화대백과사전』 삼재",
@@ -524,12 +524,12 @@ function readSharedLuck(mine, theirs) {
     return { ...item, a, b };
   });
   const pick = (test) => years.filter(test);
-  const good = pick(({ a, b }) => a > 0 && b > 0), bad = pick(({ a, b }) => a < 0 && b < 0), apart = pick(({ a, b }) => a * b < 0);
+  const good = pick(({ a, b }) => a > 0 && b > 0), bad = pick(({ a, b }) => a < 0 && b < 0), apart = pick(({ a, b }) => a * b < 0), even = pick(({ a, b }) => !a && !b);
   const together = pick(({ a, b }) => a === b).length;
   return {
-    good, bad, apart, together,
+    good, bad, apart, even, together,
     lead: good.length ? `${leadYears(good)}은 두 사람의 운이 함께 좋습니다.` : bad.length ? `앞으로 10년 안에 함께 좋은 해는 없고, ${leadYears(bad)}은 함께 조심할 해입니다.` : "앞으로 10년 안에 함께 좋거나 함께 나쁜 해는 없습니다.",
-    lines: [`10년 가운데 ${together}년은 두 사람의 운이 같은 쪽입니다`, yearLine("함께 좋은 해", good), yearLine("함께 조심할 해", bad), yearLine("한 사람이 좋을 때 다른 사람은 힘든 해(좋은 쪽이 앞장설 해)", apart)],
+    lines: [`10년 가운데 ${together}년은 두 사람의 운이 같은 쪽입니다`, yearLine("함께 좋은 해", good), yearLine("함께 조심할 해", bad), yearLine("둘 다 보통인 해", even), yearLine("한 사람이 좋을 때 다른 사람은 힘든 해(좋은 쪽이 앞장설 해)", apart)],
   };
 }
 

@@ -90,7 +90,8 @@ charts.forEach((mine, index) => {
   assert.equal(topics.some(({ id }) => id === "children"), mine.input.gender !== theirs.input.gender);
   add("둘 다 신호가 있는 해", topics[0].value.startsWith("두 사람 모두") ? "있음" : "없음");
   assert.deepEqual([...readPairTopics(mine, theirs, "친구")].map(({ id }) => id), ["bond", "timing"]);
-  const { good, bad, apart } = readSharedLuck(mine, theirs);
+  const { good, bad, apart, even, together } = readSharedLuck(mine, theirs);
+  assert.equal(good.length + bad.length + even.length, together);
   assert.equal(new Set([...good, ...bad, ...apart].map(({ year }) => year)).size, good.length + bad.length + apart.length);
   add("두 일지의 충", readBond(mine, theirs).isClash ? "있음" : "없음");
   add("함께 좋은 해", good.length);

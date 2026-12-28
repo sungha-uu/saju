@@ -22,6 +22,7 @@
 
 | 버전 | 날짜 | 바뀐 것 |
 |---|---|---|
+| 5.10 | 2026-12-29 | 두 사람의 운때에 둘 다 보통인 해도 적음. 삼재 제목에서 겹치는 말을 뺌 |
 | 5.9 | 2026-12-29 | 옛 책이 보라는 것을 점검표로 만들어 빈칸을 채움. 부모·배우자·자녀·형제의 덕, 타고난 기질, 재물 그릇, 천덕과 월덕귀인, 두 사람의 합과 충과 운때를 더함 |
 | 5.8 | 2026-12-29 | 이름이 채우는 기운과 작명 추천을 대운, 세운과 같은 기준으로 맞춤. 몸의 자리를 평소 쓰는 말로 고침 |
 | 5.7 | 2026-12-29 | 타고난 힘이 약한 사람의 건강은 일간이 맡은 몸의 자리부터 말함. 섞는 음식이 맞는 까닭을 함께 말함 |
@@ -60,7 +61,7 @@
 | 1.1 | 2026-12-27 | 상담가가 마주 앉아 하는 말투로 바꿈 |
 | 1.0 | 2026-12-27 | 관운, 부모, 배우자 자리, 일, 자녀를 읽는 첫 규칙 |
 
-<!-- 규칙 지문 5.9 b7b57c20fa70 -->
+<!-- 규칙 지문 5.10 8106cd4c3395 -->
 
 이 문서, `docs/our-harness.md`, `docs/reading-rules.md`, `docs/naming-rules.md`, `docs/question-rules.md`, `reading.js`, `classic.js`, `topics.js`, `reading-data.js`, `reading-sayings.js`, `server/name-elements.mjs`, `server/saju-engine.mjs`의 AI 지시문, `app.js`의 `periodText`, `flowText`, `verdictPrompt`, `cautionText`, `lifeFlowPrompt`, `analyzeToday`, `todayPrompt`, `buildDailyPrompt` 가운데 하나라도 고치면 표 맨 위에 새 버전과 바뀐 것 한 줄을 더하고 `node scripts/check-rules-version.mjs --stamp`를 실행한다. 버전을 올리지 않으면 점검에서 걸린다. 말투나 조건을 고치면 뒷자리를, 풀이의 틀이 달라지면 앞자리를 올린다. 기록에는 누구의 사례인지 적지 않는다.
 
