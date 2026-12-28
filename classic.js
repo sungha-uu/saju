@@ -175,9 +175,9 @@ const noView = { value: 0 };
 // 계절 기준(조후): 책이 꼽은 글자와 그것을 낳는 오행은 반갑고, 그것을 이기는 오행(기신)과 기신을 낳는 오행(구신)은 부담이다.
 function judgeByClimate({ climate }, element) {
   const { element: first } = climate.first;
-  const needed = `계절에 필요한 ${withParticle(elementNature[first], "을", "를")}`;
-  if (element === first) return view(1, "태어난 계절에 가장", ["필요하", "필요합니다"]);
-  if (climate.next.some((item) => item.element === element)) return view(1, "태어난 계절에 그다음으로", ["필요하", "필요합니다"]);
+  const needed = `계절로 보면 필요한 ${withParticle(elementNature[first], "을", "를")}`;
+  if (element === first) return view(1, "계절로 보면 가장 필요한", ["기운이", "기운입니다"]);
+  if (climate.next.some((item) => item.element === element)) return view(1, "계절로 보면 두 번째로 필요한", ["기운이", "기운입니다"]);
   if (feedsElement[element] === first) return view(1, needed, ["살려 주", "살려 줍니다"]);
   if (controlsElement[element] === first) return view(-1, needed, ["누르", "누릅니다"]);
   if (controlsElement[feedsElement[element]] === first) return view(-1, `${needed} 누르는 쪽을`, ["키우", "키웁니다"]);
@@ -266,6 +266,11 @@ function readNeeds(gods) {
   const targets = elementOrder.filter((element) => gods.climate.first.element === element || gods.balance.choices.some((item) => item.element === element));
   const others = elementOrder.filter((element) => !targets.includes(element));
   return { targets, helpful: others.filter((element) => judgeElement(gods, element).value > 0), avoid: others.filter((element) => judgeElement(gods, element).value < 0) };
+}
+
+// 용신 가운데 판정이 반가운 오행. 취미와 행운의 색, 숫자처럼 권하는 말은 여기서만 고른다. 어느 사주든 하나는 있다.
+function welcomeTargets({ targets }, gods) {
+  return targets.filter((element) => judgeElement(gods, element).value > 0);
 }
 
 function roleOfElement({ targets, helpful, avoid }, element) {

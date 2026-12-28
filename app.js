@@ -1348,8 +1348,8 @@ function todaySigns(day, stem, hasOfficial, hasCostlyPeers) {
   ].filter(Boolean);
 }
 
-// 용신 가운데 오늘의 일진에 없는 것을 숫자로 채운다. 모두 들어와 있으면 먼저 꼽은 용신의 숫자를 쓴다.
-function luckyNumbers(day, { targets }) {
+// 반가운 용신 가운데 오늘의 일진에 없는 것을 숫자로 채운다. 모두 들어와 있으면 먼저 꼽은 용신의 숫자를 쓴다.
+function luckyNumbers(day, targets) {
   const element = targets.find((item) => day.letters.every((letter) => letter.element !== item)) || targets[0];
   return { element, numbers: elementNumbers[element], role: "용신" };
 }
@@ -1375,7 +1375,7 @@ function analyzeToday(analysis, todayDay, now) {
   const good = awake.filter((hour) => !near(hour) && hour.letters.every(({ value }) => value > 0));
   const bad = awake.filter((hour) => near(hour) || hour.letters.every(({ value }) => value < 0));
   const first = (list) => list.slice(0, 2).sort((a, b) => a.from - b.from);
-  return { pillars: today, signs: todaySigns(today[0], dayMaster.stem, countGroup(analysis, "관성") > 0, peersCostMoney(analysis)), lucky: luckyNumbers(today[0], needs), hours, good: first(good.sort((a, b) => count(b, "용신") - count(a, "용신"))), bad: first(bad), hasTimeLeft: awake.length > 0 };
+  return { pillars: today, signs: todaySigns(today[0], dayMaster.stem, countGroup(analysis, "관성") > 0, peersCostMoney(analysis)), lucky: luckyNumbers(today[0], welcomeTargets(needs, classic.gods)), hours, good: first(good.sort((a, b) => count(b, "용신") - count(a, "용신"))), bad: first(bad), hasTimeLeft: awake.length > 0 };
 }
 
 function todayPrompt(today, now) {

@@ -33,7 +33,11 @@ for (let year = 1950; year <= 2005; year += 5) {
     const topics = readTopics(analysis, terms);
     for (const { id, lead, lines, method } of topics) assert.ok(["전통", "우리 방식", "민속"].includes(method) && !/우리 방식/.test(lead + lines.join()) && typeof lead === "string" && Array.isArray(lines) && (!lead || /[.]$/.test(lead)), id);
     const grip = readGrip(analysis), gifts = readGifts(analysis), hobby = readHobby(analysis);
+    assert.ok(hobby.elements.length >= 1);
     assert.equal(hobby.names.length, hobby.elements.length ** 2);
+    // 행운의 색과 숫자는 부담스러운 오행에서 고르지 않는다.
+    const token = topics.find(({ id }) => id === "token");
+    assert.deepEqual([...token.lines].map((line) => line[0]), [...hobby.elements]);
     assert.equal(topics.length, 14 + [grip, gifts.seat || gifts.hands].filter(Boolean).length);
     if (grip) {
       assert.ok(grip.roots.length >= 1 && grip.money.length >= 1);

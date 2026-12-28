@@ -135,13 +135,12 @@ const elementHobbies = {
   금: ["헬스", "핸드벨과 금속 공예", "자전거 정비", "검도와 양궁", "음반 듣기"],
   수: ["수영 모임", "플루트와 수채화", "낚시", "수영 기록 재기", "온천과 차 마시기"],
 };
-// 반가운 용신의 오행과 그 오행이 뜻하는 십성이 모두 맞는 칸을 고른다. 두 기준이 엇갈려 반가운 용신이 없으면 계절로 본 첫 용신을 쓴다.
+// 반가운 용신의 오행과 그 오행이 뜻하는 십성이 모두 맞는 칸을 고른다.
 function readHobby({ dayMaster, needs, classic: { gods } }) {
-  const welcome = needs.targets.filter((element) => judgeElement(gods, element).verdict === "반가움");
-  const elements = welcome.length ? [...welcome] : [gods.climate.first.element];
+  const elements = welcomeTargets(needs, gods);
   const groups = elements.map((element) => readingGroupOrder.find((group) => elementOfGroup(dayMaster.element, group) === element));
   const names = elements.flatMap((element) => groups.map((group) => ({ element, group, name: elementHobbies[element][readingGroupOrder.indexOf(group)] })));
-  return { elements, groups, names, isSplit: !welcome.length };
+  return { elements, groups, names };
 }
 
 function readChildren({ dayMaster, pillars, input }) {
@@ -271,7 +270,7 @@ function readTopics(analysis, terms) {
     gifts.hands && `재주와 표현을 뜻하는 식상이 ${countGroup(analysis, "식상")}개로 강합니다.`,
   ].filter(Boolean);
   const outingLead = { 밖: "집 안에만 있기보다 밖으로 다녀야 풀리는 사주입니다.", 안: "한자리에서 힘을 모을 때 풀리는 사주입니다.", "": "" }[outing.side];
-  const { targets } = analysis.needs;
+  const luckyElements = welcomeTargets(analysis.needs, analysis.classic.gods);
   const samjae = readSamjae(analysis);
   const samjaeText = samjae.years.map(({ year, name, label }) => `${year}년 ${name}(그해 운은 ${label})`).join(", ");
   const samjaeNear = samjae.years.find(({ year }) => year === (samjae.isNow ? thisYear : thisYear + 1));
@@ -324,9 +323,8 @@ function readTopics(analysis, terms) {
       lines: [
         ...hobby.elements.map((element) => `${elementNature[element]} 기운의 취미: ${hobby.names.filter((item) => item.element === element).map(({ name }) => name).join(", ")}`),
         `이 사람에게 필요한 기운은 ${hobby.elements.map((element, index) => `${elementNature[element]}(${hobby.groups[index]})`).join(", ")}입니다.`,
-        hobby.isSplit && "계절로 볼 때와 힘의 균형으로 볼 때 필요한 기운이 달라, 계절로 본 쪽을 따랐습니다.",
-      ].filter(Boolean),
-      value: `${hobby.names.map(({ element, name }) => `${name}(${element})`).join(", ")}. 필요한 기운: ${hobby.elements.map((element, index) => `${element}(${hobby.groups[index]})`).join(", ")}${hobby.isSplit ? ". 두 기준이 엇갈려 계절로 본 용신을 따름" : ""}`, basis: "용신과 십성, 『오행대의』에서 넓힌 오행별 취미",
+      ],
+      value: `${hobby.names.map(({ element, name }) => `${name}(${element})`).join(", ")}. 필요한 기운: ${hobby.elements.map((element, index) => `${element}(${hobby.groups[index]})`).join(", ")}`, basis: "용신과 십성, 『오행대의』에서 넓힌 오행별 취미",
     },
     {
       id: "charm", title: isAdult ? "인기와 매력" : "친구와 재주",
@@ -371,9 +369,9 @@ function readTopics(analysis, terms) {
       value: `${hour ? `시주 ${hour.stem}${hour.branch}, 천간 ${hourGods[0]}, 지지 ${hourGods[1]}` : "태어난 시를 몰라 시주는 볼 수 없음"}. 예순 무렵부터의 대운: ${lateCycles.map(({ from, pillar, label }) => `만 ${from}~${from + 9}세 ${pillar} ${label}`).join(", ") || "계산한 값이 없음"}`, basis: "시주, 대운",
     },
     {
-      id: "token", title: "행운의 색과 방향, 숫자", lead: `${targets.map((element) => elementTokens[element].split(", ").slice(0, 2).join("과 ")).join(", ")}입니다.`,
-      lines: targets.map((element) => `${element}: ${elementTokens[element]}`),
-      value: targets.map((element) => `${element}(${elementTokens[element]})`).join(", "), basis: "용신, 오행의 색과 방위, 하도의 수",
+      id: "token", title: "행운의 색과 방향, 숫자", lead: `${luckyElements.map((element) => elementTokens[element].split(", ").slice(0, 2).join("과 ")).join(", ")}입니다.`,
+      lines: luckyElements.map((element) => `${element}: ${elementTokens[element]}`),
+      value: luckyElements.map((element) => `${element}(${elementTokens[element]})`).join(", "), basis: "용신, 오행의 색과 방위, 하도의 수",
     },
   ].filter(Boolean).map(withMethod);
 }
