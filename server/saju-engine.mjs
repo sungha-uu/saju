@@ -49,7 +49,7 @@ function loadApp(now) {
       }
     : Date;
   const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js", "topics.js"]
-    .map((path) => readFileSync(join(root, path), "utf8"))
+    .map((path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n"))
     .join("\n")
     .replace(/\ninit\(\);[ \t]*\n/, "\n");
   const fetchLocal = async (path) => {
