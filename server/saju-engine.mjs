@@ -62,7 +62,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readKin, readTemper, readVessel, readBond, readSharedLuck, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, nameNeedsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readKin, readTemper, readVessel, readBond, readSharedLuck, readBody, judgeElement, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, yearGanji, flowRule, godsText, nameNeedsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },
@@ -508,7 +508,7 @@ const appReportInstructions = `출력 형식:
 - 첫 주제는 "## 한눈에 보기"로 하고 핵심을 세 문장 안에 정리한다.
 - 사용자 질문이 있으면 두 번째 주제를 "## 질문에 대한 답"으로 하고 결론부터 자세히 답한다.
 - 듣기 좋은 말만 쓰지 않는다. 약한 점과 조심할 시기를 좋은 점과 같은 비중으로 쓰고, 무엇을 왜 조심할지 분명하게 말한다. 겁을 주지는 않는다.
-- 마지막 주제는 "## 이렇게 해 보세요"로 하고 바로 할 수 있는 행동을 세 가지 적는다.
+- 마지막 주제는 "## 이렇게 해 보세요"로 하고 바로 할 수 있는 행동을 세 가지 적는다. 앞에서 이미 권한 습관을 되풀이하지 않고 다른 행동을 고른다.
 - 누구나 읽을 수 있는 쉬운 말로 쓰되 오행, 용신, 대운, 세운 같은 말은 바꾸지 말고 뜻을 짧게 곁들인다. 오행은 목(木), 화(火), 토(土), 금(金), 수(水)로 쓴다.`;
 
 function buildInterpretPrompt(prompt, files = ["reading-rules.md", "sayings-harness.md", "our-harness.md"]) {
@@ -682,7 +682,7 @@ const sajuFields = `
   - 앞으로 좋아지는 구간을 말할 때 그 첫 두세 해의 세운이 나쁨이면 "큰 흐름은 만 51세부터 좋아지지만 첫 두 해는 아직 힘듭니다"처럼 둘을 함께 말한다. 반대도 같다. "한눈에 보기"에서도 그렇게 한다.
   - 지나온 길은 과거형, 지금은 현재형, 앞으로는 미래형으로 쓴다. 지나온 길 끝에 실제와 얼마나 맞는지 떠올려 보라고 한 문장으로 권한다.
 - [더 보는 주제]의 값은 이렇게 나눠 쓴다: 타고난 기질은 "성격"(십성으로 본 생활 장면을 먼저 말하고 기질은 덧붙인다. 둘이 다르면 겉과 속으로 나눠 말한다), 부모와 배우자, 자녀 덕은 집안과 부모 덕과 형제와 동료 덕을 "부모와 형제"에, 배우자 덕을 "연애와 결혼"에, 자녀 덕을 "자녀"에, 재산 늘리기와 돈과 쥘 힘은 "금전과 재산"(돈과 쥘 힘이 있으면 이 주제를 그 이야기로 시작한다), 돈방석은 "금전과 재산", 손재주와 음식 복과 사업하는 방식은 "일과 직장"(음식 복과 사업하는 방식이 둘 다 있으면 음식 복을 먼저 말하고, 문단을 나누지 않고 "음식 장사가 맞되 혼자 하기보다 이름난 간판을 달고 하세요"처럼 한 문단으로 잇는다), 문서와 계약(공부와 자격)은 "문서와 계약", 인연이 드는 해는 "연애와 결혼", 인기와 매력(친구와 재주)과 귀인은 "인기와 귀인", 자녀 노래는 "자녀", 이동과 여행은 "이동과 여행", 건강과 조심할 곳은 "건강과 조심할 곳"(먼저 챙길 곳이 적혀 있으면 그것으로 시작한다), 삼재는 "건강과 조심할 곳"의 끝에 "민속에서 말하는 삼재로는"으로 시작하는 한두 문장(올해나 내년이 삼재면 "한눈에 보기"에서도 "내년은 들삼재입니다"처럼 짚는다. 그해 운이 좋음이면 크게 걱정하지 말라고, 보통이면 무리하지 말라고, 나쁨이면 겹치니 특히 조심하라고 하고 피할 일을 하나 준다), 말년은 "말년", 달마다의 흐름은 "인생 흐름"의 지금에서 올해 남은 때와 내년을 묶은 기간대로 두세 문장으로만, 기운을 살리는 취미와 행운의 색과 방향은 마지막 주제. 해, 수, 곳은 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"와 "우리 방식 주제를 말하는 법"대로 말한다. 자료에 재산 늘리기가 없으면 아이의 사주이니 그 자리에는 용돈과 씀씀이, 공부, 친구, 가족 이야기를 부모에게 하는 말로 쓰고 투자, 결혼 시기, 자녀 수는 말하지 않는다.
-- "## 인생 흐름"과 주제가 많으므로 전체 길이는 4,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 나이는 언제나 만 나이로 쓴다.`;
+- "## 인생 흐름"과 주제가 많으므로 전체 길이는 4,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 까닭이 같은 해는 한 번에 묶고, 앞 문장과 뜻이 같은 문장은 쓰지 않는다. 나이는 언제나 만 나이로 쓴다.`;
 
 // 궁합에서 자료에 있을 때만 쓰는 주제
 const compatibilityFields = `
@@ -723,9 +723,10 @@ export async function run(request) {
 }
 
 // 점검용: 웹 앱의 함수와 같은 방식으로 사주를 만든다.
-export async function topicTools() {
-  const app = loadApp();
-  return { ...app, analyzeAt: async (person) => app.analyzeSaju(toSajuData({ name: "", calendar: "양력", ...person }, await app.fetchSajuDay(person.birthDate, person.birthTime, "양력"), "")) };
+// now를 주면 시계를 그 시각에 멈춘다. 규칙 버전끼리 답을 견줄 때 쓴다.
+export async function topicTools(now) {
+  const app = loadApp(now);
+  return { ...app, describe: (analysis) => describeSaju(app, analysis), analyzeAt: async (person) => app.analyzeSaju(toSajuData({ name: "", calendar: "양력", ...person }, await app.fetchSajuDay(person.birthDate, person.birthTime, "양력"), "")) };
 }
 
 async function main() {

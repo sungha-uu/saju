@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { readPattern } from "../naming/birth-score.js";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readKin, readTemper, readVessel, readBond, readSharedLuck, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt, getTenGod, stemInfo, branchInfo } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readKin, readTemper, readVessel, readBond, readSharedLuck, readBody, judgeElement, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt, getTenGod, stemInfo, branchInfo } = await topicTools();
 const patternTools = { getTenGod, stemInfo, branchInfo };
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
@@ -21,6 +21,16 @@ for (const year of [1984, 1999, 2010, 2026, 2027]) for (let month = 1; month <= 
   const { pillars } = await analyzeAt({ birthDate: `${year}-${String(month).padStart(2, "0")}-15`, birthTime: "12:00", gender: "남성" });
   const pillar = monthGanji(year, month);
   assert.equal(pillar.stem + pillar.branch, pillars.month.stem + pillars.month.branch, `${year}년 ${month}월`);
+}
+
+// 펼친 글은 첫 문장에 없는 것만 말한다. 줄마다 첫 문장에 없는 낱말이나 새 해가 있어야 하고, 해만 다르고 말이 같은 줄이 둘이면 안 된다.
+const particles = /(입니다|합니다|습니다|에서는|에는|에게|은|는|이|가|을|를|에|의|도|와|과|로)?[.,:]*$/;
+const wordsOf = (line) => line.split(/[\s,·]+/).map((word) => word.replace(particles, "")).filter((word) => word.length > 1);
+function assertAddsNew({ id, title, lead, lines }) {
+  const said = `${title} ${lead}`;
+  for (const line of lines) assert.ok(wordsOf(line).filter((word) => !said.includes(word)).length >= 1 || (line.match(/\d{4}년/g) ?? []).some((year) => !said.includes(year)), `${id}: 첫 문장과 같은 말 "${line}"`);
+  const shapes = [...lines].map((line) => line.replace(/\d{4}년[\s,]*/g, ""));
+  assert.equal(new Set(shapes).size, shapes.length, `${id}: 해만 다르고 같은 줄 ${lines.join(" / ")}`);
 }
 
 const terms = await loadJieTerms();
@@ -39,9 +49,12 @@ for (let year = 1950; year <= 2005; year += 5) {
     assert.equal(hobby.names.length, hobby.elements.length ** 2);
     // 행운의 색과 숫자는 부담스러운 오행에서 고르지 않는다.
     const token = topics.find(({ id }) => id === "token");
-    assert.deepEqual([...token.lines].map((line) => line.split(" ")[0]), [...hobby.elements].map((element) => ({ 목: "나무", 화: "불", 토: "흙", 금: "쇠", 수: "물" })[element]));
+    assert.deepEqual([...token.value.matchAll(/([목화토금수])\(/g)].map(([, element]) => element), [...hobby.elements]);
     // 화면의 글에는 풀어 주지 않은 용어를 쓰지 않는다.
     for (const { id, lead, lines } of topics) assert.doesNotMatch([lead, ...lines].join(" "), /비겁|식상|재성|관성|인성|정재|편재|천간|지지|일간|용신|재다신약|이 사람에게는|대운/, id);
+    topics.forEach(assertAddsNew);
+    const { hazards } = readBody(analysis);
+    for (const { element, count } of analysis.classic.elements) assert.equal(hazards.some((item) => item.element === element), count >= 2 && judgeElement(analysis.classic.gods, element).verdict === "부담");
     const temper = readTemper(analysis);
     assert.equal(topics.length, 15 + [temper.many.length || temper.none.length || temper.isChief, grip, grip, readKitchen(analysis), gifts.seat || gifts.hands].filter(Boolean).length);
     assert.equal(topics.some(({ id }) => id === "business"), Boolean(grip));
@@ -80,7 +93,7 @@ for (let year = 1950; year <= 2005; year += 5) {
     add("재산", wealth.lean);
     add("자녀 노래", children.count);
     add("자녀 순서", children.order);
-    add("조심할 곳", readBody(analysis).hazard || "없음");
+    add("조심할 곳", readBody(analysis).hazards.map(({ element }) => element).join("·") || "없음");
     for (const [name, key] of [["역마", "horse"], ["도화", "flower"], ["화개", "canopy"], ["천을귀인", "noble"], ["문창", "literary"]]) add(name, stars[key].seats.length ? "있음" : "없음");
     add("인연의 신호가 둘 이상인 해", readMeetingYears(analysis).filter(({ signs }) => signs.length > 1).length);
   }
@@ -88,6 +101,7 @@ for (let year = 1950; year <= 2005; year += 5) {
 charts.forEach((mine, index) => {
   const theirs = charts[(index * 37 + 11) % charts.length];
   const topics = readPairTopics(mine, theirs, "연인");
+  topics.forEach(assertAddsNew);
   assert.doesNotMatch(JSON.stringify(topics), /undefined|NaN|null|\[object/);
   assert.equal(topics.some(({ id }) => id === "children"), mine.input.gender !== theirs.input.gender);
   add("둘 다 신호가 있는 해", topics[0].value.startsWith("두 사람 모두") ? "있음" : "없음");

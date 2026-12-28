@@ -17,7 +17,7 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 
 요청이 이어지는 서버에서는 `node server/worker.mjs`를 켜 두고 한 줄에 `{"id","service","input"}` 하나씩 넣는다. 답도 한 줄씩 같은 `id`로 나온다.
 
-점검: `node scripts/check-engine.mjs`, 더 보는 주제는 `node scripts/check-topics.mjs`, 작명은 `node scripts/check-naming.mjs`
+점검: `node scripts/check-engine.mjs`, 더 보는 주제는 `node scripts/check-topics.mjs`, 작명은 `node scripts/check-naming.mjs`, 앞 버전과 달라진 답은 `node scripts/check-answers.mjs`
 
 ## 작명과 출산 날짜
 
