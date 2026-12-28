@@ -1,0 +1,47 @@
+// 고전 기준 계산 점검: node scripts/check-classic.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (path) => readFileSync(join(root, path), "utf8");
+const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js"].map(read).join("\n").replace(/\ninit\(\);\s*$/, "\n");
+const app = vm.runInNewContext(`${source}\n({ climateGods, readClassic, stems, branches, stemInfo, parsePillar })`, { Intl, Date, console });
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+const stemNames = plain(app.stems).map(([name]) => name);
+const branchNames = plain(app.branches).map(([name]) => name);
+const hanja = Object.fromEntries([..."甲乙丙丁戊己庚辛壬癸"].map((char, index) => [stemNames[index], char]));
+assert.deepEqual(Object.keys(app.climateGods), stemNames);
+for (const [stem, months] of Object.entries(app.climateGods)) {
+  assert.deepEqual(Object.keys(months).sort(), [...branchNames].sort(), stem);
+  for (const [branch, [first, next, quote]] of Object.entries(months)) {
+    assert.ok(stemNames.includes(first) && [...next].every((item) => stemNames.includes(item) && item !== first), `${stem}${branch}`);
+    for (const item of [first, ...next]) assert.ok(quote.includes(hanja[item]), `${stem}${branch}: 인용한 구절에 ${item}이 없음`);
+  }
+}
+
+const chart = (text) => {
+  const [year, month, day, hour] = text.split(" ").map((item) => (item ? app.parsePillar(item) : null));
+  return plain(app.readClassic(app.stemInfo(day.stem), { year, month, day, hour }));
+};
+// 겉에 없는 수는 0개로 세고, 진 속의 계를 짚는다.
+const hidden = chart("병오 임진 무오 병진").elements.find(({ element }) => element === "금");
+assert.deepEqual([hidden.count, hidden.onlyHidden], [0, false]);
+const water = chart("병오 갑진 무오 병진").elements.find(({ element }) => element === "수");
+assert.deepEqual([water.count, water.onlyHidden, water.hidden.map(({ branch, stem }) => branch + stem)], [0, true, ["진계", "진계"]]);
+assert.equal(chart("갑인 병인 갑인 갑자").strength.label, "강한 편");
+assert.equal(chart("경신 경진 병신 기축").strength.label, "약한 편");
+
+let total = 0;
+const labels = {};
+for (const year of [0, 13, 26, 39, 52]) for (const month of [1, 14, 27, 40, 53]) for (let day = 0; day < 60; day += 1) for (const hour of [3, 28, 41, 58]) {
+  const name = (index) => stemNames[index % 10] + branchNames[index % 12];
+  const result = chart([year, month, day, hour].map(name).join(" "));
+  assert.equal(result.elements.reduce((sum, { count }) => sum + count, 0), 8);
+  labels[result.strength.label] = (labels[result.strength.label] || 0) + 1;
+  total += 1;
+}
+console.log(`고전 기준 점검 통과: 조후 120칸, 사주 ${total}개, 강약 ${JSON.stringify(labels)}`);

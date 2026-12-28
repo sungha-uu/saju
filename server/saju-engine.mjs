@@ -36,7 +36,7 @@ export class InputError extends Error {
 
 // 웹 앱의 전역 함수만 꺼낸다. 화면(document)은 없으므로 init()은 부르지 않는다.
 function loadApp() {
-  const source = ["reading-data.js", "reading-sayings.js", "reading.js", "app.js"]
+  const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js"]
     .map((path) => readFileSync(join(root, path), "utf8"))
     .join("\n")
     .replace(/\ninit\(\);\s*$/, "\n");
@@ -49,7 +49,7 @@ function loadApp() {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "analyzeSaju, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "analyzeSaju, readClassic, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date, console, fetch: fetchLocal, window: {} },
@@ -284,6 +284,7 @@ function describeSaju(app, analysis) {
     strength: { label: strength.label, support: strength.support },
     usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
     pattern: { name: analysis.pattern.name, reason: analysis.pattern.reason },
+    classic: app.readClassic(analysis.dayMaster, analysis.pillars),
     sections: [
       section("오행의 균형", reading.elementNotes),
       section(`일간의 힘: ${strength.label}`, reading.strengthNote),
