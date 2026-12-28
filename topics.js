@@ -244,7 +244,7 @@ function readYearMarks(analysis) {
 // 옛 책에서 그대로 나오는 것(전통), 근거에서 출발해 우리가 살을 붙인 것(우리 방식), 민간 풍속(민속)을 가른다. 문장에는 섞지 않고 method로만 준다.
 const topicMethods = { wealth: "우리 방식", grip: "우리 방식", hobby: "우리 방식", hazard: "우리 방식", charm: "우리 방식", meeting: "우리 방식", wedding: "우리 방식", samjae: "민속" };
 // 풀이 끝의 표시에 쓰는 말. 풀이마다 달라지지 않게 자료에 적어 준다.
-const methodParts = { wealth: "재산의 갈래", grip: "쥘 힘이 생기는 때", hobby: "오행별 취미", hazard: "조심할 곳", charm: "인기로 넓힌 도화", meeting: "해를 고르는 법", wedding: "해를 고르는 법", move: "안과 밖 가르기" };
+const methodParts = { business: "간판을 달고 하는 사업", wealth: "재산의 갈래", grip: "쥘 힘이 생기는 때", hobby: "오행별 취미", hazard: "조심할 곳", charm: "인기로 넓힌 도화", meeting: "해를 고르는 법", wedding: "해를 고르는 법", move: "안과 밖 가르기" };
 const withMethod = (topic) => ({ method: topicMethods[topic.id] || "전통", ...topic });
 
 // { id, title, method, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
@@ -293,6 +293,13 @@ function readTopics(analysis, terms) {
       id: "grip", title: "돈과 쥘 힘", lead: `돈은 타고났지만 혼자 다 쥐기에는 힘이 부칩니다. ${leadYears(grip.roots)}에 쥘 힘이 생깁니다.`,
       lines: [yearLine("돈이 들어오는 해", grip.money), yearLine("힘을 보태 주는 해", grip.helps), yearLine("쥘 힘이 생기는 해", grip.roots), `쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, "돈 글자는 많은데 나를 받치는 힘이 약한 사주(재다신약)라 둘을 나눠 봅니다."],
       value: `재다신약. 올해부터 12년을 셈. 돈이 들어오는 해: ${listYears(grip.money)}. 힘을 보태 주는 해: ${listYears(grip.helps)}. 쥘 힘이 생기는 해: ${listYears(grip.roots)}. 쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, basis: "『삼명통회』 권6 재다신약",
+    },
+    // "財多身弱，要印扶身"의 인성(문서, 이름, 윗사람의 보살핌)을 오늘의 간판과 본사로 옮긴 말이다.
+    grip && {
+      id: "business", title: "사업하는 방식", method: "우리 방식",
+      lead: "혼자 다 끌고 가기보다 이름난 간판을 달고 하는 사업이 맞습니다.",
+      lines: ["돈 글자는 많은데 나를 받치는 힘이 약한 사주(재다신약)입니다.", "이런 사주는 받쳐 주는 인성이 있어야 돈을 감당합니다. 인성은 문서와 이름, 윗사람의 도움이라 사업에서는 간판과 본사, 정해진 방식으로 봅니다."],
+      value: "재다신약이라 혼자 다 끌고 가는 사업보다 프랜차이즈처럼 이름난 간판과 본사의 도움을 받는 사업이 맞음. 까닭: 받쳐 주는 인성이 있어야 돈을 감당하는데, 인성은 문서와 이름, 윗사람의 도움을 뜻함", basis: "『삼명통회』 권6 재다신약, 인성의 뜻",
     },
     giftLines.length && {
       id: "gift", title: isAdult && gifts.seat ? (gifts.hands ? "돈방석과 손재주" : "돈방석") : "손재주",

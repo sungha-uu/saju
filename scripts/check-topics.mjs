@@ -38,7 +38,8 @@ for (let year = 1950; year <= 2005; year += 5) {
     // 행운의 색과 숫자는 부담스러운 오행에서 고르지 않는다.
     const token = topics.find(({ id }) => id === "token");
     assert.deepEqual([...token.lines].map((line) => line[0]), [...hobby.elements]);
-    assert.equal(topics.length, 14 + [grip, gifts.seat || gifts.hands].filter(Boolean).length);
+    assert.equal(topics.length, 14 + [grip, grip, gifts.seat || gifts.hands].filter(Boolean).length);
+    assert.equal(topics.some(({ id }) => id === "business"), Boolean(grip));
     if (grip) {
       assert.ok(grip.roots.length >= 1 && grip.money.length >= 1);
       assert.ok(!readYearMarks(analysis)(grip.roots[0].year).some(({ id }) => id === "loss"));

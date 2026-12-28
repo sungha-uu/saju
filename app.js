@@ -670,7 +670,8 @@ function flowHtml(analysis, pillar) {
 
 // 화면의 대운, 세운과 같은 판정(좋음, 보통, 나쁨)
 function flowText(analysis, pillar) {
-  return readFlow(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods).label;
+  const { label, tilt } = readFlow(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods);
+  return `${label}${tilt ? `(${tilt > 0 ? "좋은" : "나쁜"} 쪽이 더 셈)` : ""}`;
 }
 
 // 오행마다 왜 반갑거나 부담인지. 대운, 세운, 오늘의 글자에 적힌 판정의 까닭이다.

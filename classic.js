@@ -223,11 +223,11 @@ const groupMatters = { 비겁: "나와 형제, 동료의 일", 식상: "재주�
 const seatMatters = { 연지: "집안과 어른의 자리", 월지: "일하는 자리", 일지: "사는 곳과 배우자의 자리", 시지: "자녀와 앞날의 자리" };
 
 // 왜 그 단계인지 한 문장으로 말한다. 글자마다의 까닭은 그다음 줄에 이어진다.
-function flowSummary(verdicts, label) {
+function flowSummary(verdicts, label, tilt) {
   const [one, two] = [...verdicts].sort((a, b) => ["반가움", "부담", "엇갈림", "무난"].indexOf(a) - ["반가움", "부담", "엇갈림", "무난"].indexOf(b));
   const single = { 반가움: "반가운 기운", 부담: "부담스러운 기운", 엇갈림: "반가운 면과 부담스러운 면이 반씩인 기운", 무난: "크게 돕지도 부담되지도 않는 기운" };
   const why = one === two ? `두 글자가 모두 ${single[one]}이라` : `한 글자는 ${single[one]}, 다른 글자는 ${single[two]}이라`;
-  return `${why}${one === "반가움" && two === "부담" ? " 서로 비겨" : ""} ${label}입니다.`;
+  return `${why}${one === "반가움" && two === "부담" && !tilt ? " 서로 비겨" : ""} ${label}입니다.${tilt ? ` 다만 ${tilt > 0 ? "반가운 쪽이 부담스러운 쪽을 눌러 좋은 쪽이" : "부담스러운 쪽이 반가운 쪽을 눌러 나쁜 쪽이"} 더 셉니다.` : ""}`;
 }
 
 // 대운과 세운의 흐름. level은 1, 0, -1이며 충과 육합은 단계에 넣지 않고 까닭에만 적는다.
@@ -235,6 +235,10 @@ function readFlow(pillar, dayMaster, pillars, gods) {
   const { letters, clashes, unions } = readPeriod(pillar, dayMaster, pillars, gods);
   const level = Math.sign(letters.reduce((sum, { value }) => sum + value, 0));
   const label = flowLabels[level];
+  const [upper, lower] = letters;
+  // 반가움과 부담이 하나씩이면 보통이되, 『명리약언』의 "上克下者，上之力勝于下，下克上者，下之力勝于上"대로 누르는 쪽이 더 세다.
+  const winner = controlsElement[upper.element] === lower.element ? upper : controlsElement[lower.element] === upper.element ? lower : null;
+  const tilt = level === 0 && winner && upper.value * lower.value < 0 ? winner.value : 0;
   const reasonOf = (chars, { element, group, verdict, whys, season }) => {
     const head = { 반가움: "반가운", 부담: "부담스러운", 엇갈림: "반가운 면과 부담스러운 면이 함께 있는", 무난: "크게 돕지도 부담되지도 않는" }[verdict];
     const [one, two] = [...whys].sort((a, b) => b.good - a.good);
@@ -244,15 +248,15 @@ function readFlow(pillar, dayMaster, pillars, gods) {
     const name = `${chars.length > 1 ? `${withParticle(chars[0], "과", "와")} ` : ""}${last}(${element})${withParticle(last, "은", "는").slice(1)}`;
     return [`${name} ${chars.length > 1 ? "둘 다 " : ""}${head} ${elementNature[element]} 기운입니다.`, because, seasonal, `${withParticle(groupMatters[group], "이", "가")} 들어옵니다.`].filter(Boolean).join(" ");
   };
-  const [upper, lower] = letters;
   // 두 글자의 오행이 같으면 까닭도 같으므로 한 줄로 묶는다.
   const letterReasons = upper.element === lower.element ? [reasonOf([pillar.stem, pillar.branch], upper)] : [reasonOf([pillar.stem], upper), reasonOf([pillar.branch], lower)];
   const seatList = (seats) => seats.map((seat) => `${seatMatters[seat]}(${seat})`).join(", ");
   return {
     level,
     label,
+    tilt,
     reasons: [
-      flowSummary(letters.map(({ verdict }) => verdict), label),
+      flowSummary(letters.map(({ verdict }) => verdict), label, tilt),
       ...letterReasons,
       clashes.length && `${seatList(clashes)}와 부딪혀(충) 그 자리가 움직이기 쉽습니다. 움직인다는 뜻이지 나쁘다는 뜻은 아닙니다.`,
       unions.length && `${seatList(unions)}와 어울려(육합) 그 자리의 사람과 일이 잘 붙습니다.`,

@@ -35,7 +35,18 @@ for (const text of ["갑자 병인 무진 임자", "경오 임오 병오 갑오"
     const verdicts = [pillar.stem, app.branchInfo(pillar.branch).hidden[0]].map((stem) => app.judgeElement(gods, app.stemInfo(stem).element).verdict);
     if (verdicts.every((verdict) => verdict === "반가움")) assert.equal(flow.label, "좋음");
     if (verdicts.every((verdict) => verdict === "부담")) assert.equal(flow.label, "나쁨");
+    if (flow.tilt) assert.ok(flow.label === "보통" && verdicts.includes("반가움") && verdicts.includes("부담"));
   }
+}
+
+// 약한 갑목에게 무인은 흙이 부담, 나무가 반가움이고 나무가 흙을 누르므로 보통이되 좋은 쪽이 더 세다.
+{
+  const [year, month, day, hour] = ["신유", "정유", "갑술", "경오"].map(app.parsePillar);
+  const dayMaster = app.stemInfo(day.stem), { gods, strength } = app.readClassic(dayMaster, { year, month, day, hour });
+  const read = (text) => app.readFlow(app.parsePillar(text), dayMaster, { year, month, day, hour }, gods);
+  assert.equal(strength.label, "약한 편");
+  assert.deepEqual([read("무인").label, read("무인").tilt], ["보통", 1]);
+  assert.match(read("무인").reasons[0], /좋은 쪽이 더 셉니다/);
 }
 
 const chart = (text) => {
