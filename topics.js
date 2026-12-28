@@ -1,6 +1,7 @@
 // 사람들이 재미로 찾아 읽는 주제를 사주 데이터에서 뽑는다. 주제 목록과 근거는 docs/topics.md.
 // 여기서는 값과 까닭만 만든다. 어떻게 말할지는 docs/sayings-harness.md의 "더 보는 주제"에 있다.
 
+const topicStems = "갑을병정무기경신임계";
 const topicBranches = "자축인묘진사오미신유술해";
 const triads = [["신자진", "유", "인", "진"], ["해묘미", "자", "사", "미"], ["인오술", "묘", "신", "술"], ["사유축", "오", "해", "축"]];
 const topicSeats = { year: "태어난 해", month: "태어난 달", day: "태어난 날", hour: "태어난 시" };
@@ -13,6 +14,26 @@ const elementTokens = { 목: "청색, 동쪽, 3과 8", 화: "적색, 남쪽, 2�
 const growthStages = ["장생", "목욕", "관대", "임관", "제왕", "쇠", "병", "사", "묘", "절", "태", "양"];
 const growthStart = { 목: "해", 화: "인", 토: "인", 금: "사", 수: "신" };
 const childCounts = { 장생: 4, 목욕: 2, 관대: 3, 임관: 3, 제왕: 5, 쇠: 2, 병: 1, 사: 0, 묘: 0, 절: 1, 태: 1, 양: 1 };
+
+// 달의 기둥. 해의 천간에서 인월(2월)의 천간을 얻는 전통 방법(오호둔)이다. 1월은 아직 앞 해의 축월이다.
+function monthGanji(year, month) {
+  const yearStem = topicStems.indexOf(yearGanji(month === 1 ? year - 1 : year).stem);
+  const order = (month + 10) % 12;
+  return makePillar(topicStems[((yearStem % 5) * 2 + 2 + order) % 10], topicBranches[(order + 2) % 12]);
+}
+
+// 이번 달부터 내년 12월까지
+function readMonths({ dayMaster, pillars, classic }) {
+  const now = new Date();
+  const first = now.getMonth() + 1;
+  return Array.from({ length: 25 - first }, (_, index) => {
+    const year = now.getFullYear() + Math.floor((first - 1 + index) / 12), month = ((first - 1 + index) % 12) + 1;
+    const pillar = monthGanji(year, month);
+    const { letters, clashes } = readPeriod(pillar, dayMaster, pillars, classic.gods);
+    const moves = clashes.filter((seat) => ["월지", "일지"].includes(seat));
+    return { year, month, pillar: `${pillar.stem}${pillar.branch}`, label: readFlow(pillar, dayMaster, pillars, classic.gods).label, groups: letters.map(({ group }) => group), moves };
+  });
+}
 
 const topicAge = (analysis, year) => year - analysis.calendarDay.solar_year;
 const topicYears = (from, count = 10) => Array.from({ length: count }, (_, index) => ({ year: from + index, ...yearGanji(from + index) }));
@@ -101,6 +122,7 @@ function readTopics(analysis) {
   const hourText = hour ? `시주 ${hour.stem}${hour.branch}, 천간 ${getTenGod(analysis.dayMaster, stemInfo(hour.stem))}, 지지 ${mainTenGod(analysis, "hour")}` : "태어난 시를 몰라 시주는 볼 수 없음";
   return [
     isAdult && { id: "wealth", title: "재산 늘리기", value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. 돈이 반갑게 드는 해: ${yearsWith(has("재성", "반가움"))}. 사람 때문에 나가기 쉬운 해: ${yearsWith(({ letters }) => letters[0].tenGod === "겁재")}`, basis: "십성" },
+    { id: "months", title: "달마다의 흐름", value: `절기가 드는 매달 4~8일쯤부터 한 달씩. ${readMonths(analysis).map(({ year, month, label, groups, moves }) => `${year}년 ${month}월 ${label}(${groups.join("·")}${moves.length ? `, ${moves.join("·")}와 충` : ""})`).join(", ")}`, basis: "월주, 대운과 세운에 쓰는 판정" },
     { id: "document", title: isAdult ? "문서와 계약" : "공부와 자격", value: `문서가 반갑게 드는 해: ${yearsWith(has("인성", "반가움"))}. 문서를 한 번 더 살필 해: ${yearsWith(has("인성", "부담"))}. 문창귀인은 ${seatText(stars.literary)}`, basis: "십성, 『명리탐원』 문창" },
     { id: "move", title: "이동과 여행", value: `역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${yearsWith(({ branch }) => branch === stars.horse.branch)}. 일하는 자리나 사는 자리가 움직이는 해: ${yearsWith(({ clashes }) => clashes.includes("월지") || clashes.includes("일지"))}`, basis: "『연해자평』 역마, 충" },
     { id: "charm", title: isAdult ? "인기와 매력" : "친구와 재주", value: `도화는 ${seatText(stars.flower)}. 도화가 드는 해: ${yearsWith(({ branch }) => branch === stars.flower.branch)}. 화개는 ${seatText(stars.canopy)}`, basis: "『삼명통회』 함지, 『연해자평』 화개" },

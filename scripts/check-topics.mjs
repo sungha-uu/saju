@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, analyzeAt } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, monthGanji, analyzeAt } = await topicTools();
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
 const chart = (stem, yinyang, element, hourStem, hourBranch, gender = "남성") => ({ dayMaster: { stem, yinyang, element }, pillars: { hour: { stem: hourStem, branch: hourBranch } }, input: { gender } });
@@ -13,6 +13,13 @@ assert.equal(readChildren(chart("을", "음", "목", "갑", "신")).stage, "임�
 assert.equal(readChildren(chart("을", "음", "목", "갑", "신")).order, "먼저 딸, 나중 아들");
 assert.equal(readChildren(chart("임", "양", "수", "임", "인", "여성")).stage, "임관");
 assert.equal(readChildren({ ...chart("갑", "양", "목", "갑", "자"), pillars: { hour: null } }), null);
+
+// 달의 기둥은 만세력으로 세운 월주와 같아야 한다. 15일은 언제나 그달의 절기 뒤다.
+for (const year of [1984, 1999, 2010, 2026, 2027]) for (let month = 1; month <= 12; month += 1) {
+  const { pillars } = await analyzeAt({ birthDate: `${year}-${String(month).padStart(2, "0")}-15`, birthTime: "12:00", gender: "남성" });
+  const pillar = monthGanji(year, month);
+  assert.equal(pillar.stem + pillar.branch, pillars.month.stem + pillars.month.branch, `${year}년 ${month}월`);
+}
 
 const tally = {};
 const add = (name, key) => { tally[name] ??= {}; tally[name][key] = (tally[name][key] || 0) + 1; };
@@ -23,7 +30,7 @@ for (let year = 1950; year <= 2005; year += 5) {
     const analysis = await analyzeAt({ birthDate: days[index].date, birthTime: `${String(((index / 6) * 5) % 24).padStart(2, "0")}:30`, gender: index % 4 < 2 ? "남성" : "여성" });
     charts.push(analysis);
     const topics = readTopics(analysis);
-    assert.equal(topics.length, 11);
+    assert.equal(topics.length, 12);
     assert.doesNotMatch(JSON.stringify(topics), /undefined|NaN|null|\[object/);
     const wealth = readWealth(analysis), children = readChildren(analysis), stars = readStars(analysis);
     add("돈의 모양", wealth.shape);
