@@ -44,7 +44,7 @@
 | 1.1 | 2026-12-27 | 상담가가 마주 앉아 하는 말투로 바꿈 |
 | 1.0 | 2026-12-27 | 관운, 부모, 배우자 자리, 일, 자녀를 읽는 첫 규칙 |
 
-<!-- 규칙 지문 4.2 ea785cf56496 -->
+<!-- 규칙 지문 4.2 68b04980aba4 -->
 
 이 문서, `docs/reading-rules.md`, `docs/naming-rules.md`, `docs/question-rules.md`, `reading.js`, `classic.js`, `topics.js`, `reading-data.js`, `reading-sayings.js`, `server/name-elements.mjs`, `server/saju-engine.mjs`의 AI 지시문, `app.js`의 `periodText`, `flowText`, `verdictPrompt`, `cautionText`, `lifeFlowPrompt`, `analyzeToday`, `todayPrompt`, `buildDailyPrompt` 가운데 하나라도 고치면 표 맨 위에 새 버전과 바뀐 것 한 줄을 더하고 `node scripts/check-rules-version.mjs --stamp`를 실행한다. 버전을 올리지 않으면 점검에서 걸린다. 말투나 조건을 고치면 뒷자리를, 풀이의 틀이 달라지면 앞자리를 올린다. 기록에는 누구의 사례인지 적지 않는다.
 
