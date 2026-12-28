@@ -258,9 +258,9 @@ async function calculateBirthday(app, input) {
     return { analysis, classic, periods: [analysis, ...others].map(countLuck) };
   };
   const { calendar, best } = await chooseBirthDays(analyze, dueDate, { allHours: input.allHours === true, includeEarly: input.includeEarly === true, includeLate: input.includeLate === true, today });
-  const describeTime = ({ branch, start, end, score, parts, met, total, conditions, analysis, classic }) => ({
-    branch, start, end, score, parts: parts.map((part) => ({ ...part, points: Math.round(part.points * 10) / 10 })), met, total, conditions, reasons: { good: conditions.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: conditions.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
-    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, yongshin: app.readNeeds(classic.gods).targets.join(", "),
+  const describeTime = ({ branch, start, end, steadyFrom, score, parts, met, total, conditions, analysis, classic }) => ({
+    branch, start, end, steadyFrom, score, parts: parts.map((part) => ({ ...part, points: Math.round(part.points * 10) / 10 })), met, total, conditions, reasons: { good: conditions.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: conditions.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
+    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, need: app.readNeeds(classic.gods), yongshin: app.readNeeds(classic.gods).targets[0],
   });
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();

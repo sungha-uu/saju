@@ -24,6 +24,8 @@ const slots = [...branches].map((branch, index) => ({
   start: index ? `${String(index * 2 - 1).padStart(2, "0")}:00` : "00:00",
   end: `${String(index * 2 + 1).padStart(2, "0")}:00`,
   middle: index ? `${String(index * 2).padStart(2, "0")}:00` : "00:30",
+  // 서울의 해 시각에 맞춰 시(時)를 30분 늦게 바꾸는 곳도 있다. 이 시각부터 end까지는 어느 쪽으로 세어도 같은 시다.
+  steadyFrom: index ? `${String(index * 2 - 1).padStart(2, "0")}:30` : "00:00",
 }));
 const dayBranches = "사오미신"; // 오전 9시~오후 5시
 
