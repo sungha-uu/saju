@@ -77,7 +77,7 @@ export function gradeInitials(need, basis) {
   const groups = { good: [], okay: [], avoid: [] };
   for (const letter of "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ") {
     const element = initialBases[basis].map[letter];
-    groups[element === need.yongshin ? "good" : need.favor[element] < 0 ? "avoid" : "okay"].push({ letter, element });
+    groups[need.targets.includes(element) ? "good" : need.avoid.includes(element) ? "avoid" : "okay"].push({ letter, element });
   }
   return groups;
 }

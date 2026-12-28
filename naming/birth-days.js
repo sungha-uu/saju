@@ -28,52 +28,55 @@ const slots = [...branches].map((branch, index) => ({
 const dayBranches = "사오미신"; // 오전 9시~오후 5시
 
 const addDays = (date, amount) => new Date(Date.parse(`${date}T00:00:00Z`) + amount * 86400000).toISOString().slice(0, 10);
-const clamp = (value) => Math.max(0, Math.min(100, value));
-const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
-const weights = { balance: 0.3, strength: 0.25, climate: 0.15, luck: 0.2, clash: 0.1 };
-const climateNeed = { 해: "화", 자: "화", 축: "화", 사: "수", 오: "수", 미: "수" };
+const seatNames = { year: "연지", month: "월지", day: "일지", hour: "시지" };
 const clashOf = { 자: "오", 축: "미", 인: "신", 묘: "유", 진: "술", 사: "해", 오: "자", 미: "축", 신: "인", 유: "묘", 술: "진", 해: "사" };
 
-export function scoreChart(analyses) {
-  const { elementScore, strength, pillars } = analyses[0];
-  const percent = Object.values(elementScore.percent);
-  const need = climateNeed[pillars.month.branch];
-  const list = Object.values(pillars).filter(Boolean).map((pillar) => pillar.branch);
-  const clashes = list.flatMap((branch, index) => list.slice(index + 1).filter((other) => clashOf[branch] === other)).length;
-  const luckOf = ({ daewoon }) => average(daewoon.cycles.slice(0, 6).map(({ luck }) => clamp(50 + luck.scores.전체운 * 25)));
-  const parts = {
-    balance: clamp(100 - percent.reduce((sum, value) => sum + Math.abs(value - 20), 0) / 1.2),
-    strength: clamp(100 - Math.abs(strength.support - 45) * 2.5),
-    climate: need ? clamp(elementScore.percent[need] * 5) : 100,
-    luck: average(analyses.map(luckOf)),
-    clash: clamp(100 - clashes * 40),
-  };
-  const total = Object.entries(weights).reduce((sum, [key, weight]) => sum + parts[key] * weight, 0);
-  return { total: Math.round(total), parts: Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, Math.round(value)])), clashes, climateNeed: need || null };
+// 날짜의 조건은 맞다, 아니다로 가르고, 점수는 앱이 정한 식으로 따로 매긴다. 재료는 글자 수, 『궁통보감』의 글자, 충, 대운처럼
+// 누가 세어도 같은 것만 쓴다. 나누는 몫(30·25·20·15·10)은 앱이 정한 값이다. 자세한 것은 docs/naming-rules.md.
+// periods: 성별마다 첫 여섯 대운이 데려오는 용신의 수. 성별을 모르면 둘을 평균한다.
+export function checkChart({ pillars, dayMaster }, { elements, strength, gods }, periods) {
+  const missing = elements.filter(({ count }) => !count).map(({ element }) => element);
+  const { stem, element } = gods.climate.first;
+  const holders = Object.entries(pillars).filter(([, pillar]) => pillar);
+  const shown = holders.some(([, pillar]) => pillar.stem === stem);
+  const hiddenIn = elements.find((item) => item.element === element).hidden.filter((item) => item.stem === stem).map(({ branch }) => branch);
+  const pairs = holders.flatMap(([seat, pillar], index) => holders.slice(index + 1).filter(([, other]) => clashOf[pillar.branch] === other.branch).map(([other]) => `${seatNames[seat]}와 ${seatNames[other]}`));
+  const conditions = [
+    { id: "elements", label: "오행이 모두 있음", met: !missing.length, detail: missing.length ? `겉에 드러난 글자에 ${missing.join(", ")} 기운이 없습니다.` : "겉에 드러난 여덟 글자에 다섯 오행이 모두 있습니다." },
+    { id: "climate", label: "계절에 필요한 글자가 있음", met: shown || hiddenIn.length > 0, detail: `『궁통보감』이 먼저 꼽는 글자는 ${stem}(${element})입니다. ${shown ? "천간에 있습니다." : hiddenIn.length ? `${hiddenIn.join(", ")} 속에 있습니다.` : "이 사주에는 없습니다."}` },
+    { id: "root", label: "일간이 뿌리를 둠", met: strength.roots.length > 0, detail: strength.roots.length ? `${strength.roots.map((root) => root.branch).join(", ")} 속에 일간 ${dayMaster.stem}의 ${dayMaster.element} 기운이 있습니다.` : `지지 속에 일간 ${dayMaster.stem}의 ${dayMaster.element} 기운이 없습니다.` },
+    { id: "clash", label: "충이 없음", met: !pairs.length, detail: pairs.length ? `${pairs.join(", ")}가 서로 부딪힙니다.` : "네 지지 가운데 서로 부딪히는 글자가 없습니다." },
+  ];
+  const met = conditions.filter((condition) => condition.met).length;
+  const parts = scoreParts({ pillars: holders.map(([, pillar]) => pillar), elements, strength, gods, clashes: pairs.length, periods });
+  return { conditions, met, total: conditions.length, parts, score: Math.round(parts.reduce((sum, part) => sum + part.points, 0)) };
 }
 
-function reasonsOf(score, analysis) {
-  const { percent } = analysis.elementScore;
-  const missing = Object.keys(percent).filter((element) => percent[element] === 0);
-  const good = [], weak = [];
-  if (!missing.length) good.push("다섯 오행이 모두 있습니다.");
-  else weak.push(`${missing.join(", ")} 기운이 없습니다.`);
-  if (analysis.strength.label === "중화") good.push("일간의 힘이 치우치지 않습니다.");
-  else weak.push(`일간의 힘이 ${analysis.strength.label === "신강" ? "강한" : "약한"} 편입니다.`);
-  if (score.climateNeed) (score.parts.climate >= 75 ? good : weak).push(`계절에 필요한 ${score.climateNeed} 기운이 ${percent[score.climateNeed]}%입니다.`);
-  if (score.parts.luck >= 60) good.push("60대까지의 큰 흐름(대운)이 좋은 편입니다.");
-  else if (score.parts.luck < 45) weak.push("대운에서 힘든 시기가 더 많습니다.");
-  if (score.clashes) weak.push(`서로 부딪히는 글자(충)가 ${score.clashes}쌍 있습니다.`);
-  else good.push("서로 부딪히는 글자(충)가 없습니다.");
-  return { good, weak };
+// 계절에 필요한 글자가 천간에 드러나면 몫을 다 받고, 지지 속에만 있으면 절반을 받는다.
+function lettersHeld(stems, pillars, elements) {
+  return Math.max(0, ...stems.map((stem) => (pillars.some((pillar) => pillar.stem === stem) ? 1 : elements.some(({ hidden }) => hidden.some((item) => item.stem === stem)) ? 0.5 : 0)));
+}
+
+function scoreParts({ pillars, elements, strength, gods, clashes, periods }) {
+  const { first, next } = gods.climate;
+  const held = [lettersHeld([first.stem], pillars, elements), lettersHeld(next.map(({ stem }) => stem), pillars, elements)];
+  // 돕는 글자와 그렇지 않은 글자의 차이. 일간을 뺀 일곱 글자라 3개나 4개면 가장 고르다.
+  const gap = Math.abs(strength.helpers * 2 - strength.total);
+  const luck = periods.reduce((sum, count) => sum + count, 0) / periods.length;
+  return [
+    { id: "elements", label: "오행의 고름", max: 30, points: elements.filter(({ count }) => count).length * 6, how: "겉에 있는 오행 하나마다 6점" },
+    { id: "climate", label: "계절에 필요한 글자", max: 25, points: next.length ? held[0] * 15 + held[1] * 10 : held[0] * 25, how: next.length ? "먼저 꼽는 글자 15점, 다음 글자 10점. 지지 속에만 있으면 절반" : "꼽는 글자 25점. 지지 속에만 있으면 절반" },
+    { id: "strength", label: "힘의 균형", max: 20, points: Math.max(0, 15 - (gap - 1) * 3.75) + (strength.roots.length ? 5 : 0), how: "일간을 돕는 글자가 절반에 가까울수록 15점까지, 뿌리가 있으면 5점" },
+    { id: "clash", label: "충 없음", max: 15, points: Math.max(0, 15 - clashes * 7.5), how: "부딪히는 짝 하나마다 7.5점을 뺌" },
+    { id: "luck", label: "대운", max: 10, points: (luck / 6) * 10, how: "첫 여섯 대운 가운데 용신이 들어오는 대운의 비율" },
+  ];
 }
 
 /**
- * analyze(date, time, gender) → app.js의 analyzeSaju 결과. 날짜를 찾지 못하면 null
- * options: { gender: "남성" | "여성" | "", allHours, includeEarly, includeLate, today }
+ * analyze(date, time) → { analysis, classic, periods }: app.js의 analyzeSaju와 classic.js의 readClassic 결과, 대운이 데려오는 용신의 수. 날짜를 찾지 못하면 null
+ * options: { allHours, includeEarly, includeLate, today }
  */
 export async function chooseBirthDays(analyze, dueDate, options, limit = 5) {
-  const genders = options.gender ? [options.gender] : ["남성", "여성"];
   const judged = ["full", ...(options.includeEarly ? ["early"] : []), ...(options.includeLate ? ["late"] : [])];
   const calendar = [];
   for (let offset = -30; offset <= 30; offset += 1) {
@@ -82,17 +85,18 @@ export async function chooseBirthDays(analyze, dueDate, options, limit = 5) {
     calendar.push(day);
     if (day.past || !judged.includes(day.zone)) continue;
     for (const slot of slots.filter(({ branch }) => options.allHours || dayBranches.includes(branch))) {
-      const [before, after] = [await analyze(date, slot.start, genders[0]), await analyze(date, minuteBefore(slot.end), genders[0])];
+      const [before, after] = [await analyze(date, slot.start), await analyze(date, minuteBefore(slot.end))];
       if (!before || !after) continue;
       // 이 시간 안에 절기가 바뀌면 몇 분 차이로 사주가 달라지므로 뺀다.
-      if (before.calendarDay.current_term.minutes !== after.calendarDay.current_term.minutes) continue;
-      const analyses = await Promise.all(genders.map((gender) => analyze(date, slot.middle, gender)));
-      const score = scoreChart(analyses);
-      day.times.push({ ...slot, score, analysis: analyses[0], reasons: reasonsOf(score, analyses[0]) });
+      if (before.analysis.calendarDay.current_term.minutes !== after.analysis.calendarDay.current_term.minutes) continue;
+      const { analysis, classic, periods } = await analyze(date, slot.middle);
+      day.times.push({ ...slot, ...checkChart(analysis, classic, periods), analysis, classic });
     }
-    day.times.sort((a, b) => b.score.total - a.score.total);
-    day.score = day.times[0]?.score.total;
+    // 점수가 높은 시간이 먼저고, 같으면 이른 시간이 먼저다.
+    day.times.sort((a, b) => b.score - a.score || a.start.localeCompare(b.start));
+    day.score = day.times[0]?.score;
   }
+  // 점수가 같으면 예정일에 가까운 날이 먼저다.
   const best = calendar.filter((day) => day.times.length).sort((a, b) => b.score - a.score || Math.abs(a.offset) - Math.abs(b.offset)).slice(0, limit);
   return { calendar, best };
 }

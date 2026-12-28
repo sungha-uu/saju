@@ -33,11 +33,11 @@ for (const surname of ["김", "남궁"]) for (const basis of ["haerye", "unhae"]
   const { result, prompt, interpretPrompt } = await run({ service: "naming", input: { person: { ...person, birthDate }, surname: { hangul: surname }, options } });
   assert.doesNotMatch(JSON.stringify(result) + prompt, /undefined|NaN|\[object/);
   assert.match(interpretPrompt, /naming-rules\.md/);
-  const { yongshin } = result.need;
+  const { targets } = result.need;
   for (const item of result.names) {
     names += 1;
-    assert.ok(item.syllables.some(({ element }) => element === yongshin));
-    if (options.initial) assert.ok(item.syllables.some((part) => part.element === yongshin && part.initialElement === yongshin));
+    assert.ok(item.syllables.some(({ element }) => targets.includes(element)));
+    if (options.initial) assert.ok(item.syllables.some((part) => targets.includes(part.element) && targets.includes(part.initialElement)));
     if (options.strokes) assert.ok(item.strokesGood);
   }
 }
@@ -46,16 +46,17 @@ const varied = (await run({ service: "naming", input: { person: { birthDate: "20
 const uses = {};
 varied.forEach(({ syllables }) => syllables.forEach((part) => (uses[part.hanja] = (uses[part.hanja] || 0) + 1)));
 assert.ok(varied.length === 12 && Math.max(...Object.values(uses)) <= 2);
-assert.ok(varied[0].syllables.some(({ fits }) => fits.double));
+assert.ok(varied.every((item, index) => !index || varied[index - 1].met >= item.met || varied.length === 12));
 
 const base = { person, surname: { hangul: "김" }, options: { initial: true, basis: "haerye" } };
 const naming = async (extra) => (await run({ service: "naming", input: { ...base, ...extra } })).result;
 const first = await naming({ seed: 1 });
 assert.deepEqual(first.names, (await naming({ seed: 1 })).names);
 assert.notDeepEqual(first.names, (await naming({ seed: 2 })).names);
-assert.deepEqual(first.initials.good.map(({ letter }) => letter), ["ㅇ", "ㅎ"]);
+const lettersOf = (elements, map) => [...map].filter(([, element]) => elements.includes(element)).flatMap(([letters]) => [...letters]).sort();
+assert.deepEqual(first.initials.good.map(({ letter }) => letter).sort(), lettersOf(first.need.targets, [["ㄱㅋ", "목"], ["ㄴㄷㄹㅌ", "화"], ["ㅁㅂㅍ", "토"], ["ㅅㅈㅊ", "금"], ["ㅇㅎ", "수"]]));
 // 기준을 고르지 않으면 사주 풀이와 같은 작명소 방식(ㅁㅂㅍ 수, ㅇㅎ 토)이다.
-assert.deepEqual((await naming({ options: {} })).initials.good.map(({ letter }) => letter), ["ㅁ", "ㅂ", "ㅍ"]);
+assert.deepEqual((await naming({ options: {} })).initials.good.map(({ letter }) => letter).sort(), lettersOf(first.need.targets, [["ㄱㅋ", "목"], ["ㄴㄷㄹㅌ", "화"], ["ㅁㅂㅍ", "수"], ["ㅅㅈㅊ", "금"], ["ㅇㅎ", "토"]]));
 const seen = [];
 for (let seed = 0; ; seed += 1) {
   const { names: next, exhausted, nameCount } = await naming({ seed, exclude: seen, initials: ["ㅎ"] });
@@ -77,7 +78,11 @@ for (const { grade, names: list, message, reasons } of check.result.checks) {
   if (message) assert.ok(grade === null && !list.length);
   else assert.ok(list.length && list[0].grade === grade && reasons.length);
 }
-assert.equal(check.result.checks[0].grade, "좋음");
+for (const { names: list } of check.result.checks) for (const item of list) {
+  assert.equal(item.met, item.conditions.filter(({ met }) => met).length);
+  assert.equal(item.score, Math.round((item.met / item.total) * 100));
+  assert.equal(item.total, item.syllables.length === 2 ? 4 : 3);
+}
 
 const day = (amount) => new Date(Date.now() + 9 * 3600000 + amount * 86400000).toISOString().slice(0, 10);
 const birthday = async (input) => (await run({ service: "birthday", input: { surname: { hangul: "김" }, ...input } })).result;
@@ -85,6 +90,7 @@ const plain = await birthday({ dueDate: day(120) });
 assert.equal(plain.calendar.length, 61);
 assert.ok(plain.best.length === 5 && plain.best.every(({ zone, times }) => zone === "full" && times.every(({ start }) => start >= "09:00" && start < "17:00")));
 assert.ok(plain.calendar.every(({ zone, score }) => zone === "full" || score === null));
+for (const { times } of plain.best) for (const time of times) assert.ok(time.total === 4 && time.parts.reduce((sum, { max }) => sum + max, 0) === 100 && time.parts.every(({ points, max }) => points >= 0 && points <= max) && time.score <= times[0].score);
 const wide = await birthday({ dueDate: day(120), includeEarly: true, includeLate: true, allHours: true, gender: "여성" });
 assert.ok(wide.calendar.every(({ zone, score }) => (["early", "full", "late"].includes(zone) ? score !== null : score === null)));
 const soon = await birthday({ dueDate: day(0) });

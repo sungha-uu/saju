@@ -49,7 +49,7 @@ function loadApp() {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "analyzeSaju, readClassic, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "analyzeSaju, readClassic, readPeriod, readNeeds, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date, console, fetch: fetchLocal, window: {} },
@@ -168,12 +168,18 @@ function readNamingOptions(raw = {}) {
   return { initial: flag("initial"), vowel: flag("vowel"), strokes: flag("strokes"), rare: flag("rare"), basis };
 }
 
-function describeNaming(hanja, usefulGods, surname, gender, options, limit, extra) {
-  const { names, nameCount, combinations, exhausted } = recommendNames(hanja, usefulGods, surname, gender, options, limit, extra);
-  return { initials: gradeInitials(usefulGods, options.basis), names, nameCount, combinations, exhausted, hints: nameCount < 5 ? relaxHints(hanja, usefulGods, surname, gender, options) : [] };
+function describeNaming(hanja, need, surname, gender, options, limit, extra) {
+  const { names, nameCount, combinations, exhausted } = recommendNames(hanja, need, surname, gender, options, limit, extra);
+  return { initials: gradeInitials(need, options.basis), names, nameCount, combinations, exhausted, hints: nameCount < 5 ? relaxHints(hanja, need, surname, gender, options) : [] };
 }
 
-const nameLines = ({ names }) => names.map((item) => `- ${item.name}(${item.hanja}): ${item.syllables.map((part) => `${part.hanja} ${part.words.join("·")} / 한자 ${part.element || "없음"} / 초성 ${part.initialElement}`).join(", ")}`).join("\n");
+// 기준마다 먼저 꼽는 용신을 이유와 함께 적는다. 하나로 합치지 않는다.
+const godsText = ({ climate, balance }) => [
+  `계절로 보면(조후, 『${climate.book}』) ${climate.first.element}이 먼저${climate.next.length ? `, 그다음은 ${climate.next.map(({ element }) => element).join(", ")}` : ""}입니다.`,
+  balance.choices.length ? `힘의 균형으로 보면(억부) ${balance.choices.map(({ element }) => element).join(" 또는 ")}입니다.` : "힘의 균형(억부)으로는 강약이 갈려 정하지 않았습니다.",
+].join(" ");
+const conditionText = ({ met, total, score, conditions = [] }) => [`조건 ${total}개 중 ${met}개 맞음(${score}점)`, ...conditions.filter((item) => !item.met).map((item) => `안 맞은 것: ${item.detail}`)].join(" ");
+const nameLines = ({ names }) => names.map((item) => `- ${item.name}(${item.hanja}): ${item.syllables.map((part) => `${part.hanja} ${part.words.join("·")} / 한자 ${part.element || "없음"} / 초성 ${part.initialElement}`).join(", ")} / ${conditionText(item)}`).join("\n");
 const namingOptionText = (options) => ["한자의 부수와 뜻", options.initial && `초성(${options.basis === "haerye" ? "훈민정음 해례본" : "작명소 방식"} 기준)`, options.vowel && "모음", options.strokes && "81수리 획수(원획)"].filter(Boolean).join(", ");
 
 async function readNamingCase(app, input) {
@@ -183,15 +189,17 @@ async function readNamingCase(app, input) {
   const surname = readSurname(hanja, input.surname);
   const options = readNamingOptions(input.options);
   const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "아기"), ""));
-  const { usefulGods } = analysis;
+  const classic = app.readClassic(analysis.dayMaster, analysis.pillars);
+  const need = app.readNeeds(classic.gods);
+  const reason = godsText(classic.gods);
   const base = {
     surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
-    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent,
-    need: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
-    counts: countHanja(hanja, usefulGods, options.basis),
+    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic,
+    need: { ...need, yongshin: need.targets[0], reason: withHanja(reason) },
+    counts: countHanja(hanja, need, options.basis),
   };
-  const head = `[사주]\n용신: ${usefulGods.yongshin}\n${usefulGods.reason}\n\n[작명 조건]\n${namingOptionText(options)}`;
-  return { hanja, gender, surname, options, usefulGods, base, head };
+  const head = `[사주]\n용신: ${need.targets.join(", ")}\n${reason}\n\n[작명 조건]\n${namingOptionText(options)}`;
+  return { hanja, gender, surname, options, need, base, head };
 }
 
 function readList(value, max, pattern, code, message) {
@@ -201,12 +209,12 @@ function readList(value, max, pattern, code, message) {
 }
 
 async function calculateNaming(app, input) {
-  const { hanja, gender, surname, options, usefulGods, base, head } = await readNamingCase(app, input);
+  const { hanja, gender, surname, options, need, base, head } = await readNamingCase(app, input);
   const seed = input.seed ?? null;
   if (seed !== null && !Number.isSafeInteger(seed)) throw new InputError("invalid_input", "선택한 값이 올바르지 않습니다.");
   const exclude = new Set(readList(input.exclude, 1000, /^[가-힣]{1,2}$/, "invalid_input", "이미 본 이름의 형식이 올바르지 않습니다."));
   const letters = readList(input.initials, 14, /^[ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ]$/, "initials", "초성은 ㄱ부터 ㅎ까지의 자음으로 골라 주세요.");
-  const naming = describeNaming(hanja, usefulGods, surname, gender, options, 12, { seed, exclude, letters });
+  const naming = describeNaming(hanja, need, surname, gender, options, 12, { seed, exclude, letters });
   return {
     result: { ...base, ...naming },
     prompt: () => `아기 이름 후보를 비교해 주세요. 오락용 해석이며 이름이 운명을 정한다고 단정하지 마세요.\n\n${head}\n\n[후보]\n${nameLines(naming)}\n\n각 후보의 뜻, 소리의 느낌, 성과의 어울림, 놀림받을 소지를 비교하고 세 개를 골라 이유를 써 주세요.`,
@@ -214,19 +222,19 @@ async function calculateNaming(app, input) {
 }
 
 async function calculateNamecheck(app, input) {
-  const { hanja, gender, surname, options, usefulGods, base, head } = await readNamingCase(app, input);
+  const { hanja, gender, surname, options, need, base, head } = await readNamingCase(app, input);
   const message = "이름은 성을 빼고 한글 한두 글자로, 20개까지 적어 주세요.";
   const written = readList(input.givenNames, 20, /^[가-힣]{1,4}$/, "given_names", message);
   // 성까지 붙여 적었으면 뗀다. 두 글자 이름의 첫 글자가 성과 같을 수 있으므로 세 글자부터 본다.
   const names = [...new Set(written.map((name) => (name.length > 2 && name.startsWith(surname.hangul) ? name.slice(surname.hangul.length) : name)))];
   if (!names.length || names.some((name) => name.length > 2)) throw new InputError("given_names", message);
   const checks = names.map((name) => {
-    const check = checkName(hanja, usefulGods, surname, gender, name, options);
+    const check = checkName(hanja, need, surname, gender, name, options);
     return { ...check, reasons: check.reasons.map(withHanja), names: check.names.map((item) => ({ ...item, reasons: item.reasons.map(withHanja) })) };
   });
   return {
-    result: { ...base, initials: gradeInitials(usefulGods, options.basis), checks },
-    prompt: () => `부모가 직접 적은 아기 이름을 봐 주세요. 오락용 해석이며 이름이 운명을 정한다고 단정하지 마세요.\n\n${head}\n\n[적은 이름]\n${checks.map((check) => `${check.given}: ${check.grade || "한자 없음"}\n${check.message || nameLines(check)}`).join("\n")}\n\n이름마다 어울리는 한자를 하나 골라 뜻과 소리의 느낌, 성과의 어울림을 설명하고, 아쉬운 이름은 어떻게 바꾸면 좋을지 써 주세요.`,
+    result: { ...base, initials: gradeInitials(need, options.basis), checks },
+    prompt: () => `부모가 직접 적은 아기 이름을 봐 주세요. 오락용 해석이며 이름이 운명을 정한다고 단정하지 마세요.\n\n${head}\n\n[적은 이름]\n${checks.map((check) => `${check.given}: ${check.total ? conditionText(check) : "한자 없음"}\n${check.message || nameLines(check)}`).join("\n")}\n\n이름마다 어울리는 한자를 하나 골라 뜻과 소리의 느낌, 성과의 어울림을 설명하고, 아쉬운 이름은 어떻게 바꾸면 좋을지 써 주세요.`,
   };
 }
 
@@ -240,30 +248,35 @@ async function calculateBirthday(app, input) {
   const gender = choice(input.gender, ["남성", "여성"], "");
   const surname = readSurname(hanja, input.surname);
   const options = readNamingOptions(input.options);
-  const analyze = async (birthDate, birthTime, who) => {
+  const analyze = async (birthDate, birthTime) => {
     const day = await app.fetchSajuDay(birthDate, birthTime, "양력");
-    return day && app.analyzeSaju(toSajuData({ name: "", birthDate, birthTime, calendar: "양력", gender: who }, day, ""));
+    if (!day) return null;
+    const [analysis, ...others] = (gender ? [gender] : ["남성", "여성"]).map((who) => app.analyzeSaju(toSajuData({ name: "", birthDate, birthTime, calendar: "양력", gender: who }, day, "")));
+    const classic = app.readClassic(analysis.dayMaster, analysis.pillars);
+    const { targets } = app.readNeeds(classic.gods);
+    const countLuck = ({ daewoon }) => daewoon.cycles.slice(0, 6).filter(({ pillar }) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods).letters.some(({ element }) => targets.includes(element))).length;
+    return { analysis, classic, periods: [analysis, ...others].map(countLuck) };
   };
-  const { calendar, best } = await chooseBirthDays(analyze, dueDate, { gender, allHours: input.allHours === true, includeEarly: input.includeEarly === true, includeLate: input.includeLate === true, today });
-  const describeTime = ({ branch, start, end, score, reasons, analysis }) => ({
-    branch, start, end, score: score.total, parts: score.parts, reasons: { good: reasons.good.map(withHanja), weak: reasons.weak.map(withHanja) },
-    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, yongshin: analysis.usefulGods.yongshin,
+  const { calendar, best } = await chooseBirthDays(analyze, dueDate, { allHours: input.allHours === true, includeEarly: input.includeEarly === true, includeLate: input.includeLate === true, today });
+  const describeTime = ({ branch, start, end, score, parts, met, total, conditions, analysis, classic }) => ({
+    branch, start, end, score, parts: parts.map((part) => ({ ...part, points: Math.round(part.points * 10) / 10 })), met, total, conditions, reasons: { good: conditions.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: conditions.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
+    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, yongshin: app.readNeeds(classic.gods).targets.join(", "),
   });
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();
   const days = best.map(({ date, weekday, weeks, days: extraDays, zone, times }) => {
-    const naming = describeNaming(hanja, times[0].analysis.usefulGods, surname, gender, options, 5, { exclude: shown });
+    const naming = describeNaming(hanja, app.readNeeds(times[0].classic.gods), surname, gender, options, 5, { exclude: shown });
     naming.names.forEach(({ name }) => shown.add(name.slice(surname.hangul.length)));
     return { date, weekday, weeks, days: extraDays, zone, times: times.slice(0, 3).map(describeTime), naming };
   });
   return {
     result: {
-      dueDate, gender, genderNote: gender ? "" : "성별을 모르면 남아와 여아의 대운을 평균해 견줍니다. 성별을 알면 순서가 바뀔 수 있습니다.",
+      dueDate, gender, genderNote: gender ? "" : "성별을 모르면 남아와 여아의 대운 점수를 평균합니다. 성별을 알면 순서가 바뀔 수 있습니다.",
       notice: safetyNotice, zones, surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
       calendar: calendar.map(({ date, weekday, weeks, days: extraDays, zone, past, score }) => ({ date, weekday, weeks, days: extraDays, zone, past, score: score ?? null })),
       best: days,
     },
-    prompt: () => `출산 예정일이 ${dueDate}인 아기의 날짜 후보를 사주로 비교해 주세요. 오락용입니다. 출산 날짜는 의사가 정한다는 점을 먼저 밝히고, 수술이나 날짜 변경을 권하지 마세요.\n\n${days.map((day) => `[${day.date} ${day.times[0].start}~${day.times[0].end}, 임신 ${day.weeks}주 ${day.days}일]\n용신: ${day.times[0].yongshin}\n좋은 점: ${day.times[0].reasons.good.join(" ")}\n아쉬운 점: ${day.times[0].reasons.weak.join(" ")}\n이름 후보:\n${nameLines(day.naming)}`).join("\n\n")}`,
+    prompt: () => `출산 예정일이 ${dueDate}인 아기의 날짜 후보를 사주로 비교해 주세요. 오락용입니다. 출산 날짜는 의사가 정한다는 점을 먼저 밝히고, 수술이나 날짜 변경을 권하지 마세요.\n\n${days.map((day) => `[${day.date} ${day.times[0].start}~${day.times[0].end}, 임신 ${day.weeks}주 ${day.days}일]\n용신: ${day.times[0].yongshin}\n조건 ${day.times[0].total}개 중 ${day.times[0].met}개 맞음, 앱이 정한 점수 ${day.times[0].score}점\n맞은 것: ${day.times[0].reasons.good.join(" ")}\n안 맞은 것: ${day.times[0].reasons.weak.join(" ")}\n이름 후보:\n${nameLines(day.naming)}`).join("\n\n")}`,
   };
 }
 
@@ -271,6 +284,8 @@ function describeSaju(app, analysis) {
   const { reading, strength, usefulGods, daewoon, sewoon, calendarDay } = analysis;
   const section = (title, body) => ({ title, paragraphs: [body].flat().filter(Boolean).map(withHanja) });
   const god = usefulGods.yongshin;
+  const classic = app.readClassic(analysis.dayMaster, analysis.pillars);
+  const meet = (pillar) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods);
   return {
     name: analysis.input.name,
     metaphor: reading.metaphor,
@@ -284,7 +299,7 @@ function describeSaju(app, analysis) {
     strength: { label: strength.label, support: strength.support },
     usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
     pattern: { name: analysis.pattern.name, reason: analysis.pattern.reason },
-    classic: app.readClassic(analysis.dayMaster, analysis.pillars),
+    classic,
     sections: [
       section("오행의 균형", reading.elementNotes),
       section(`일간의 힘: ${strength.label}`, reading.strengthNote),
@@ -296,8 +311,8 @@ function describeSaju(app, analysis) {
     family: reading.family.map(({ title, text: body, note }) => section(title, [body, note])),
     timing: Object.entries(reading.timing).map(([name, range]) => ({ name, good: app.timingLine(range.good), bad: app.timingLine(range.bad) })),
     changeYears: reading.changeYears,
-    daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, levels: luck.levels, text: withHanja(luck.text) })) },
-    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, levels: luck.levels, text: withHanja(luck.text) })),
+    daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, meets: meet(pillar), levels: luck.levels, text: withHanja(luck.text) })) },
+    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, meets: meet(pillar), levels: luck.levels, text: withHanja(luck.text) })),
     lunarText: `음력 ${calendarDay.lunar_year}년 ${app.lunarMonthText(calendarDay)}월 ${calendarDay.lunar_day}일`,
     termNote: analysis.solarTermNote,
   };

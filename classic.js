@@ -137,3 +137,40 @@ function readClassic(dayMaster, pillars) {
     },
   };
 }
+
+// 어떤 오행이 어느 기준에서 용신으로 꼽히는지 적는다. 기준이 다르면 하나로 합치지 않는다.
+function godBases(gods, element) {
+  return [
+    gods.climate.first.element === element && "조후에서 먼저",
+    gods.climate.first.element !== element && gods.climate.next.some((item) => item.element === element) && "조후에서 다음",
+    gods.balance.choices.some((item) => item.element === element) && "억부",
+  ].filter(Boolean);
+}
+
+// 대운, 세운, 일진처럼 밖에서 들어오는 기둥이 원국에 무엇인지. 좋고 나쁨은 매기지 않고 들어온 십성과 충, 육합만 적는다.
+function readPeriod(pillar, dayMaster, pillars, gods) {
+  const seats = { year: "연지", month: "월지", day: "일지", hour: "시지" };
+  const seatsWith = (map) => Object.keys(seats).filter((seat) => pillars[seat] && map[pillars[seat].branch] === pillar.branch).map((seat) => seats[seat]);
+  const letters = [["천간", stemInfo(pillar.stem)], ["지지", stemInfo(branchInfo(pillar.branch).hidden[0])]].map(([place, stem]) => {
+    const tenGod = getTenGod(dayMaster, stem);
+    return { place, element: stem.element, tenGod, group: readingTenGodGroups[tenGod], bases: godBases(gods, stem.element) };
+  });
+  return { letters, clashes: seatsWith(branchClashes), unions: seatsWith(readingCombinations) };
+}
+
+const feedsElement = { 목: "화", 화: "토", 토: "금", 금: "수", 수: "목" };
+const controlsElement = { 목: "토", 토: "수", 수: "화", 화: "금", 금: "목" };
+
+// 이름, 오늘의 운세처럼 용신을 놓고 견줄 때 쓴다. 기준마다 먼저 꼽은 오행을 모두 용신으로 두고,
+// 전통 정의대로 용신을 낳는 것을 희신, 이기는 것을 기신으로 본다. 두 용신 사이에서 엇갈리는 오행은 기신에서 뺀다.
+function readNeeds(gods) {
+  const targets = elementOrder.filter((element) => gods.climate.first.element === element || gods.balance.choices.some((item) => item.element === element));
+  const next = gods.climate.next.map(({ element }) => element);
+  const helpful = elementOrder.filter((element) => !targets.includes(element) && (next.includes(element) || targets.includes(feedsElement[element])));
+  const avoid = elementOrder.filter((element) => !targets.includes(element) && !helpful.includes(element) && targets.includes(controlsElement[element]));
+  return { targets, helpful, avoid };
+}
+
+function roleOfElement({ targets, helpful, avoid }, element) {
+  return targets.includes(element) ? "용신" : helpful.includes(element) ? "희신" : avoid.includes(element) ? "기신" : "";
+}
