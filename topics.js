@@ -226,16 +226,20 @@ function readPairTopics(mine, theirs, relation) {
   const known = children.filter(Boolean);
   const counts = known.map(({ count }) => count).sort((x, y) => x - y);
   const wealth = people.map(readWealth);
+  // 이름을 모르거나 두 이름이 같으면 "나", "상대"로 부른다.
+  const names = people.map(({ input }) => String(input.name || "").trim());
+  const hasNames = names.every((name) => /[가-힣]$/.test(name) && name !== "이름 없음") && names[0] !== names[1];
+  const who = hasNames ? names : ["나", "상대"];
+  const is = who.map((name) => withParticle(name, "은", "는"));
   const oneLine = (items) => leadYears(bestYears(items, 2)) || "뚜렷한 해 없음";
   const range = counts.length ? (counts[0] === counts.at(-1) ? `${counts[0]}` : `${counts[0]}에서 ${counts.at(-1)}`) : "";
   const most = counts.at(-1), least = counts[0];
-  const who = ["나", "상대"];
   return [
     {
       id: "wedding", title: relation === "부부" ? "두 사람이 가까워지는 해" : relation === "썸" ? "인연이 깊어지는 해" : "결혼 시기",
-      lead: shared.length ? `${leadYears(shared)}에 두 사람의 인연이 함께 듭니다.` : `앞으로 10년 안에 겹치는 해는 없고, 나는 ${oneLine(a)}, 상대는 ${oneLine(b)}입니다.`,
-      lines: shared.length ? shared.map((item) => `${item.year}년: 나 ${item.mine.signs.join(", ")} / 상대 ${item.theirs.signs.join(", ")}`) : [`나: ${alone(a)}`, `상대: ${alone(b)}`],
-      value: shared.length ? `두 사람 모두 인연의 신호가 있는 해: ${shared.map((item) => `${item.year}년(나 ${item.mine.signs.join(", ")} / 상대 ${item.theirs.signs.join(", ")})`).join(", ")}` : `앞으로 10년 안에 신호가 겹치는 해는 없음. 나: ${alone(a)}. 상대: ${alone(b)}`, basis: "십성, 일지 육합",
+      lead: shared.length ? `${leadYears(shared)}에 두 사람의 인연이 함께 듭니다.` : `앞으로 10년 안에 겹치는 해는 없고, ${is[0]} ${oneLine(a)}, ${is[1]} ${oneLine(b)}입니다.`,
+      lines: shared.length ? shared.map((item) => `${item.year}년: ${who[0]} ${item.mine.signs.join(", ")} / ${who[1]} ${item.theirs.signs.join(", ")}`) : [`${who[0]}: ${alone(a)}`, `${who[1]}: ${alone(b)}`],
+      value: shared.length ? `두 사람 모두 인연의 신호가 있는 해: ${shared.map((item) => `${item.year}년(${who[0]} ${item.mine.signs.join(", ")} / ${who[1]} ${item.theirs.signs.join(", ")})`).join(", ")}` : `앞으로 10년 안에 신호가 겹치는 해는 없음. ${who[0]}: ${alone(a)}. ${who[1]}: ${alone(b)}`, basis: "십성, 일지 육합",
     },
     relation !== "썸" && children.length && {
       id: "children", title: "자녀 노래",
@@ -245,9 +249,9 @@ function readPairTopics(mine, theirs, relation) {
     },
     {
       id: "wealth", title: "함께 모으는 재산",
-      lead: wealth[0].lean === wealth[1].lean ? `두 사람 모두 ${withParticle(wealth[0].lean, "이", "가")} 어울립니다.` : `나는 ${wealth[0].lean}, 상대는 ${withParticle(wealth[1].lean, "이", "가")} 어울립니다.`,
+      lead: wealth[0].lean === wealth[1].lean ? `두 사람 모두 ${withParticle(wealth[0].lean, "이", "가")} 어울립니다.` : `${is[0]} ${wealth[0].lean}, ${is[1]} ${withParticle(wealth[1].lean, "이", "가")} 어울립니다.`,
       lines: wealth.map(({ shape, why }, index) => `${who[index]}: ${shape}. ${why}입니다.`),
-      value: `나: ${wealth[0].shape}, ${wealth[0].lean} / 상대: ${wealth[1].shape}, ${wealth[1].lean}`, basis: "십성",
+      value: `${who[0]}: ${wealth[0].shape}, ${wealth[0].lean} / ${who[1]}: ${wealth[1].shape}, ${wealth[1].lean}`, basis: "십성",
     },
   ].filter(Boolean);
 }
