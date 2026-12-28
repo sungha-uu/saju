@@ -354,12 +354,16 @@ async function calculate(app, service, input) {
     dailyName: person?.name, dailyBirthDate: person?.birthDate, dailyBirthTime: person?.birthTime, dailyCalendar: person?.calendar, dailyGender: person?.gender,
   };
   const flow = person && today && app.analyzeToday(app.analyzeSaju(toSajuData(person, day, "")), today, app.koreaParts(Math.floor(now.getTime() / 60000)));
-  // 화면에는 세 기둥이 각각 이 사람에게 무엇인지(meets)와 오늘 열두 시각의 좋고 나쁨(hours)을 함께 보낸다.
+  // 화면에는 세 기둥이 각각 이 사람에게 무엇인지(meets)와 오늘 열두 시각(hours)을 함께 보낸다. pick은 AI가 권하거나 말리는 때와 같다.
   const pillarsOf = (item) => [["연주", item.year_ganji], ["월주", item.month_ganji], ["일진", item.day_ganji]].map(([label, value]) => {
     const { letters, clashes, unions, levels } = flow?.pillars.find((pillar) => pillar.label === label) ?? {};
     return { ...describePillar(app, label, app.parsePillar(value)), ...(letters && { meets: { letters, clashes, unions, levels } }) };
   });
-  const hours = (flow?.hours ?? []).map(({ from, to, stem, branch, isPast, isNow, levels }) => ({ from, to, pillar: stem + branch, isPast, isNow, levels }));
+  const hours = (flow?.hours ?? []).map((hour) => {
+    const { from, to, stem, branch, isPast, isNow, letters, clashes, unions, levels } = hour;
+    const pick = flow.good.includes(hour) ? "good" : flow.bad.includes(hour) ? "bad" : "";
+    return { from, to, pillar: stem + branch, isPast, isNow, pick, meets: { letters, clashes, unions }, levels };
+  });
   return {
     result: { focus, zodiac, date: app.formatDate(now), today: today ? pillarsOf(today) : [], signs: flow?.signs ?? [], lucky: flow?.lucky ?? null, hours, person: person && describePerson(app, person, day, "나") },
     prompt: () => app.buildDailyPrompt(data, Boolean(person)),
