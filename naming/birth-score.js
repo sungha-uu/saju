@@ -19,10 +19,6 @@ const has = (pairs, a, b) => pairs.includes(a + b) || pairs.includes(b + a);
 const harmNames = (a, b) => Object.keys(harms).filter((name) => has(harms[name], a, b));
 const stemUnions = ["갑기", "을경", "병신", "정임", "무계"];
 const feeds = { 목: "화", 화: "토", 토: "금", 금: "수", 수: "목" };
-// 천덕은 태어난 달의 지지마다 정해진 글자, 월덕은 삼합의 양간이다(『삼명통회』 권3 논천월덕).
-const heavenVirtue = { 인: "정", 묘: "신", 진: "임", 사: "신", 오: "해", 미: "갑", 신: "계", 유: "인", 술: "병", 해: "을", 자: "사", 축: "경" };
-const virtueInStem = "인진사미신술해축";
-const moonVirtue = { 신자진: "임", 인오술: "병", 사유축: "경", 해묘미: "갑" };
 const groups = { 비견: "비겁", 겁재: "비겁", 식신: "식상", 상관: "식상", 정재: "재성", 편재: "재성", 정관: "관성", 편관: "관성", 정인: "인성", 편인: "인성" };
 
 const clamp = (value) => Math.max(0, Math.min(pointsPerItem, Math.round(value)));
@@ -97,7 +93,7 @@ function scoreTenGods(chart, tools) {
 }
 
 // 격국은 『자평진전』을 따른다. 태어난 달의 지지에서 격을 잡고, 격을 이루는 글자와 깨는 글자를 본다(논용신성패구응).
-function readPattern({ pillars, dayMaster }, tools) {
+export function readPattern({ pillars, dayMaster }, tools) {
   const { getTenGod, stemInfo, branchInfo } = tools;
   const { hidden } = branchInfo(pillars.month.branch);
   const godOf = (stem) => getTenGod(dayMaster, stemInfo(stem));
@@ -149,12 +145,8 @@ function scorePattern(chart, tools) {
   return [[4, 8, 10][made] - (broken.length ? 4 : 0), `${name}이고 ${say[made]}.${broken.length ? ` 다만 격을 깨는 것이 있습니다: ${broken.join(", ")}.` : ""}`];
 }
 
-function scoreStars({ pillars, stars }) {
-  const month = pillars.month.branch;
-  const seats = seatsOf(pillars);
-  const holds = (letter, inStem) => seats.some((seat) => pillars[seat][inStem ? "stem" : "branch"] === letter);
-  const triad = triads.find((item) => item.includes(month));
-  const virtues = [holds(heavenVirtue[month], virtueInStem.includes(month)) && "천덕귀인", holds(moonVirtue[triad], true) && "월덕귀인"].filter(Boolean);
+function scoreStars({ stars }) {
+  const { virtues } = stars;
   const found = [stars.noble.seats.length && "천을귀인", ...virtues, stars.literary.seats.length && "문창귀인"].filter(Boolean);
   return [(stars.noble.seats.length ? 5 : 0) + (virtues.length ? 2.5 : 0) + (stars.literary.seats.length ? 2.5 : 0), found.length ? `${subject(found.join(", "))} 있습니다.` : "천을귀인, 천덕귀인, 월덕귀인, 문창귀인이 없습니다."];
 }

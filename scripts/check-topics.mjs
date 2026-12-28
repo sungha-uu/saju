@@ -2,9 +2,11 @@
 // 옛 책의 예와 맞는지, 한 답으로 몰리지 않는지 본다.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readPattern } from "../naming/birth-score.js";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readKin, readTemper, readVessel, readBond, readSharedLuck, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt, getTenGod, stemInfo, branchInfo } = await topicTools();
+const patternTools = { getTenGod, stemInfo, branchInfo };
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
 const chart = (stem, yinyang, element, hourStem, hourBranch, gender = "남성") => ({ dayMaster: { stem, yinyang, element }, pillars: { hour: { stem: hourStem, branch: hourBranch } }, input: { gender } });
@@ -38,7 +40,8 @@ for (let year = 1950; year <= 2005; year += 5) {
     // 행운의 색과 숫자는 부담스러운 오행에서 고르지 않는다.
     const token = topics.find(({ id }) => id === "token");
     assert.deepEqual([...token.lines].map((line) => line[0]), [...hobby.elements]);
-    assert.equal(topics.length, 14 + [grip, grip, readKitchen(analysis), gifts.seat || gifts.hands].filter(Boolean).length);
+    const temper = readTemper(analysis);
+    assert.equal(topics.length, 15 + [temper.many.length || temper.none.length || temper.isChief, grip, grip, readKitchen(analysis), gifts.seat || gifts.hands].filter(Boolean).length);
     assert.equal(topics.some(({ id }) => id === "business"), Boolean(grip));
     if (grip) {
       assert.ok(grip.roots.length >= 1 && grip.money.length >= 1);
@@ -47,6 +50,14 @@ for (let year = 1950; year <= 2005; year += 5) {
     add("돈과 쥘 힘(재다신약)", grip ? "해당" : "아님");
     add("먼저 챙길 곳", readBody(analysis).self?.part || "없음");
     add("음식 복", readKitchen(analysis) ? (readKitchen(analysis).earthRole ? "섞는 음식" : "천주만") : "없음");
+    const kin = readKin(analysis);
+    add("집안과 부모 덕", (kin.home.year > 0) + (kin.home.month > 0));
+    add("배우자 덕", (kin.spouse.seat > 0) + (kin.spouse.star > 0));
+    add("자녀 덕", (kin.children.seat > 0) + (kin.children.star > 0));
+    add("형제와 동료 덕", kin.peers.value > 0 ? "반가움" : "아님");
+    add("재물 그릇", readVessel(analysis) || "없음");
+    // 풀이의 격국은 출산 날짜 점수와 같은 방법으로 잡는다.
+    assert.equal(analysis.pattern.name, `${readPattern(analysis, patternTools)} 후보`);
     add("돈방석", gifts.seat ? "있음" : "없음");
     add("손재주", gifts.hands ? "있음" : "없음");
     add("밖이나 안", readOuting(analysis).side || "말하지 않음");
@@ -78,13 +89,29 @@ charts.forEach((mine, index) => {
   assert.doesNotMatch(JSON.stringify(topics), /undefined|NaN|null|\[object/);
   assert.equal(topics.some(({ id }) => id === "children"), mine.input.gender !== theirs.input.gender);
   add("둘 다 신호가 있는 해", topics[0].value.startsWith("두 사람 모두") ? "있음" : "없음");
-  assert.deepEqual([...readPairTopics(mine, theirs, "친구")], []);
+  assert.deepEqual([...readPairTopics(mine, theirs, "친구")].map(({ id }) => id), ["bond", "timing"]);
+  const { good, bad, apart } = readSharedLuck(mine, theirs);
+  assert.equal(new Set([...good, ...bad, ...apart].map(({ year }) => year)).size, good.length + bad.length + apart.length);
+  add("두 일지의 충", readBond(mine, theirs).isClash ? "있음" : "없음");
+  add("함께 좋은 해", good.length);
 });
 for (const [name, counts] of Object.entries(tally)) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([key, count]) => [key, (count / charts.length) * 100]);
   console.log(`${name}: ${rows.map(([key, rate]) => `${key} ${rate.toFixed(1)}%`).join(", ")}`);
   if (["재산", "자녀 노래", "자녀 순서", "맞는 취미"].includes(name)) assert.ok(rows[0][1] < 50, `${name}이 한쪽으로 몰립니다.`);
 }
+
+// 옛 책 점검표: 줄마다 상태가 있고, 앱의 주제가 모두 적혀 있어야 한다.
+const checklist = readFileSync(new URL("../docs/book-checklist.md", import.meta.url), "utf8");
+const rows = checklist.split("## 주제끼리")[0].split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| 보는 것")).map((line) => line.split("|").map((cell) => cell.trim()));
+const states = {};
+for (const row of rows) {
+  assert.ok(row.length === 6 && ["말함", "채움", "계산만", "뺌", "미정"].includes(row[3]) && row[4], `점검표: ${row[1]}`);
+  states[row[3]] = (states[row[3]] || 0) + 1;
+}
+const pairIds = readPairTopics(charts[0], charts[3], "연인").map(({ id }) => id);
+for (const id of new Set([...charts.flatMap((chart) => [...readTopics(chart, terms)].map((topic) => topic.id)), ...pairIds])) assert.ok(checklist.includes(`\`${id}\``), `점검표에 없는 주제: ${id}`);
+console.log(`옛 책 점검표 ${rows.length}줄: ${Object.entries(states).map(([key, count]) => `${key} ${count}`).join(", ")}`);
 
 // 취미 표는 문서와 같아야 한다.
 const ourDoc = readFileSync(new URL("../docs/our-harness.md", import.meta.url), "utf8");

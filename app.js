@@ -472,7 +472,7 @@ function analyzeSaju(data) {
   const elementScore = calculateElementScore(pillars);
   const tenGodScore = calculateTenGodScore(dayMaster, pillars);
   const hiddenStemReport = getHiddenStemReport(dayMaster, pillars);
-  const pattern = determinePattern(dayMaster, monthPillar);
+  const pattern = determinePattern(dayMaster, pillars);
   const strength = judgeStrength(dayMaster, tenGodScore);
   const usefulGods = judgeUsefulGods(dayMaster, elementScore, strength, monthPillar);
   const classic = readClassic(dayMaster, pillars);
@@ -909,14 +909,21 @@ function getHiddenStemReport(dayMaster, pillars) {
     }));
 }
 
-function determinePattern(dayMaster, monthPillar) {
-  const monthBranch = branchInfo(monthPillar.branch);
-  const mainStem = monthBranch.hidden[0];
-  const tenGod = getTenGod(dayMaster, stemInfo(mainStem));
-  return {
-    name: `${tenGod}격 후보`,
-    reason: `월지 ${monthPillar.branch}의 주 지장간 ${withParticle(mainStem, "이", "가")} 일간 ${dayMaster.stem} 기준 ${withParticle(tenGod, "으로", "로")} 작동합니다.`,
-  };
+// 『자평진전』을 따른다. 월지의 본기가 비겁이면 건록월겁격이나 양인격, 아니면 천간에 드러난 지장간으로 잡고, 드러난 것이 없으면 본기로 잡는다.
+// 출산 날짜 점수(naming/birth-score.js의 readPattern)와 같은 방법이다.
+function determinePattern(dayMaster, pillars) {
+  const { branch } = pillars.month;
+  const { hidden } = branchInfo(branch);
+  const godOf = (stem) => getTenGod(dayMaster, stemInfo(stem));
+  const isPeer = (stem) => ["비견", "겁재"].includes(godOf(stem));
+  if (isPeer(hidden[0])) {
+    const name = dayMaster.yinyang === "양" && godOf(hidden[0]) === "겁재" && "자묘오유".includes(branch) ? "양인격" : "건록월겁격";
+    return { name: `${name} 후보`, reason: `월지 ${branch}의 본기 ${withParticle(hidden[0], "이", "가")} 일간 ${dayMaster.stem}과 같은 기운입니다.` };
+  }
+  const shown = [pillars.year, pillars.month, pillars.hour].filter(Boolean).map(({ stem }) => stem);
+  const shownStem = hidden.find((stem) => shown.includes(stem) && !isPeer(stem));
+  const stem = shownStem ?? hidden[0], tenGod = godOf(stem);
+  return { name: `${tenGod}격 후보`, reason: `월지 ${branch}의 지장간 ${withParticle(stem, "이", "가")} ${shownStem ? "천간에 드러나" : "본기라"} 일간 ${dayMaster.stem} 기준 ${withParticle(tenGod, "으로", "로")} 봅니다.` };
 }
 
 function calculateDaewoon(data, yearPillar, monthPillar, unknownTime, luckContext) {
@@ -1357,11 +1364,11 @@ function luckyNumbers(day, targets) {
 
 // 오늘, 이번 달, 올해의 기둥과 오늘의 열두 시각을 한 사람의 사주에 견준다. 오늘의 운세는 이 값만 근거로 말한다.
 function analyzeToday(analysis, todayDay, now) {
-  const { dayMaster, pillars, classic, needs } = analysis;
+  const { dayMaster, pillars, classic, needs, nameNeeds } = analysis;
   const meet = (pillar) => {
     const { letters, clashes, unions } = readPeriod(pillar, dayMaster, pillars, classic.gods);
     // levels는 앱 0.5.2까지만 쓴다. AI 자료와 시간대 고르기에는 쓰지 않는다.
-    return { ...pillar, letters: letters.map((letter) => ({ ...letter, role: roleOfElement(needs, letter.element) })), clashes, unions, levels: judgePeriod(pillar, analysis).levels };
+    return { ...pillar, letters: letters.map((letter) => ({ ...letter, role: roleOfElement(nameNeeds, letter.element) })), clashes, unions, levels: judgePeriod(pillar, analysis).levels };
   };
   const today = [["일진", todayDay.day_ganji], ["월주", todayDay.month_ganji], ["연주", todayDay.year_ganji]].map(([label, ganji]) => ({ label, ...meet(parsePillar(ganji)) }));
   const hours = branches.map(([branch], index) => {
