@@ -29,6 +29,11 @@ function groupPresence(analysis, group) {
   return count >= 3 || (count === 2 && readingGroupOrder.every((other) => countGroup(analysis, other) <= 2)) ? "강함" : "보통";
 }
 
+// 재다신약: 일간의 힘이 약한데 재성이 강한 사주. 돈이 들어오는 때와 그 돈을 쥘 힘이 생기는 때를 나눠 본다.
+function isWealthHeavy(analysis) {
+  return analysis.classic.strength.label === "약한 편" && groupPresence(analysis, "재성") === "강함";
+}
+
 function countTenGod(analysis, tenGod) {
   return Object.entries(analysis.pillars).reduce((sum, [seat, pillar]) => (pillar ? sum + (seat !== "day" && getTenGod(analysis.dayMaster, stemInfo(pillar.stem)) === tenGod) + (mainTenGod(analysis, seat) === tenGod) : sum), 0);
 }

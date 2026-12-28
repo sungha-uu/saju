@@ -75,6 +75,55 @@ function readWealth(analysis) {
   return { shape, lean, why: `정재 ${steady}개, 편재 ${moving}개, 식상 ${talent}개. 땅을 뜻하는 토는 ${verdictOf("토").verdict}, 문서를 뜻하는 인성(${seal})은 ${verdictOf(seal).verdict}` };
 }
 
+// 재다신약인 사람의 돈과 힘. 돈은 재성이 드는 해, 힘은 비겁과 인성이 드는 해로 보고, 지지가 비겁이면 뿌리가 생겨 쥘 힘이 있는 해로 본다.
+// 『삼명통회』 권6: "財多身弱，要印扶身", "敗財者比肩之曜…財多身弱，遇之為奇". 뿌리로 때를 가르는 방법은 앱이 정한 것이다.
+function readGrip(analysis) {
+  if (!isWealthHeavy(analysis)) return null;
+  const { dayMaster, pillars, classic, daewoon } = analysis;
+  const thisYear = new Date().getFullYear();
+  const read = (pillar) => {
+    const { letters } = readPeriod(pillar, dayMaster, pillars, classic.gods);
+    return { hasMoney: letters.some(({ group }) => group === "재성"), hasRoot: letters[1].group === "비겁", hasHelp: letters.some(({ group }) => ["비겁", "인성"].includes(group)) };
+  };
+  // 지지는 열두 해에 한 바퀴를 돌아, 열두 해를 보면 뿌리가 생기는 해가 반드시 있다.
+  const years = topicYears(thisYear, 12).map((item) => ({ ...item, ...read(item) }));
+  const cycles = daewoon.cycles.filter(({ yearStart }) => yearStart !== undefined && yearStart + 9 >= thisYear && topicAge(analysis, yearStart) < 80)
+    .map((cycle) => ({ from: topicAge(analysis, cycle.yearStart), pillar: cycle.pillar, isNow: cycle.yearStart <= thisYear, ...read(parsePillar(cycle.pillar)) }));
+  return {
+    money: years.filter(({ hasMoney }) => hasMoney), roots: years.filter(({ hasRoot }) => hasRoot),
+    helps: years.filter(({ hasRoot, hasHelp }) => hasHelp && !hasRoot), cycles: cycles.filter(({ hasRoot }) => hasRoot),
+  };
+}
+
+const gripCycles = ({ cycles }) => cycles.map(({ from, pillar, isNow }) => `만 ${from}~${from + 9}세 ${pillar}${isNow ? "(지금)" : ""}`).join(", ") || "여든 전에는 없음";
+
+// 타고난 돈방석(일지의 중심 글자가 재성)과 손재주(식상이 강함).
+function readGifts(analysis) {
+  return { seat: readingTenGodGroups[mainTenGod(analysis, "day")] === "재성", hands: groupPresence(analysis, "식상") === "강함" };
+}
+
+// 밖으로 다녀야 할 사람인지. 역마가 있거나, 넘치는 인성(생각과 쉼)이 부담이고 식상이나 재성(활동)이 반가우면 밖이다. 인성이 반갑고 식상이 부담이면 안이다.
+// 어느 쪽도 아니면 말하지 않는다. 인성과 식상으로 가르는 방법은 앱이 정한 것이다.
+function readOuting(analysis) {
+  const verdictOf = (group) => judgeElement(analysis.classic.gods, elementOfGroup(analysis.dayMaster.element, group)).verdict;
+  const [seal, talent, wealth] = ["인성", "식상", "재성"].map(verdictOf);
+  if (readStars(analysis).horse.seats.length) return { side: "밖", why: "돌아다니는 기운인 역마를 타고났습니다" };
+  if (groupPresence(analysis, "인성") === "강함" && seal === "부담" && [talent, wealth].includes("반가움")) return { side: "밖", why: "생각과 쉼을 뜻하는 인성은 이미 넘치고, 활동을 뜻하는 식상이나 재성이 반가운 기운입니다" };
+  if (seal === "반가움" && talent === "부담") return { side: "안", why: "쉼과 배움을 뜻하는 인성이 반갑고, 힘을 밖으로 쓰는 식상은 부담스러운 기운입니다" };
+  return { side: "", why: "" };
+}
+
+// 용신이 이 사람에게 어느 십성인지 보고, 그 십성이 뜻하는 활동을 권한다. 취미마다 오행을 정한 옛 책은 찾지 못해 취미의 오행은 적지 않는다.
+const groupActivities = {
+  비겁: "사람들과 함께 몸을 쓰는 활동", 식상: "노래와 악기, 만들기처럼 표현하는 활동", 재성: "가꾸고 모아 결과가 눈에 보이는 활동",
+  관성: "규칙과 목표가 있는 활동", 인성: "읽고 배우며 마음을 쉬는 활동",
+};
+function readHobby(analysis) {
+  return readingGroupOrder.map((group) => ({ group, element: elementOfGroup(analysis.dayMaster.element, group) }))
+    .filter(({ element }) => analysis.needs.targets.includes(element) && judgeElement(analysis.classic.gods, element).verdict === "반가움")
+    .map((item) => ({ ...item, activity: groupActivities[item.group] }));
+}
+
 function readChildren({ dayMaster, pillars, input }) {
   if (!pillars.hour) return null;
   const element = elementOfGroup(dayMaster.element, input.gender === "여성" ? "식상" : "관성");
@@ -143,7 +192,7 @@ function readYearLuck(analysis) {
   const drawn = (branches) => years.filter(({ branch }) => branches.includes(branch));
   const horses = drawn(stars.horse.branch), moves = years.filter(({ clashes }) => clashes.includes("월지") || clashes.includes("일지"));
   return {
-    gain: years.filter(has("재성", "반가움")), leak: years.filter(({ letters }) => letters[0].tenGod === "겁재"),
+    gain: years.filter(has("재성", "반가움")), leak: isWealthHeavy(analysis) ? [] : years.filter(({ letters }) => letters[0].tenGod === "겁재"),
     papers: years.filter(has("인성", "반가움")), checks: years.filter(has("인성", "부담")),
     horses, moves, travels: years.filter((item) => horses.includes(item) || moves.includes(item)), flowers: drawn(stars.flower.branch), nobles: drawn(nobleBranches[analysis.dayMaster.stem]),
     meetings: bestYears(readMeetingYears(analysis, years), 3),
@@ -155,9 +204,13 @@ function readYearMarks(analysis) {
   const luck = readYearLuck(analysis), samjae = readSamjae(analysis);
   const isAdult = topicAge(analysis, new Date().getFullYear()) >= 19;
   const paper = isAdult ? "문서운" : "공부운";
+  const grip = isAdult && readGrip(analysis);
   const rules = [
     ...samjae.years.map((item) => [[item], "samjae", item.name, item.label === "좋음" ? "change" : "care", `민속에서 말하는 ${item.name}입니다. ${item.advice}`]),
-    isAdult && [luck.gain, "wealth", "돈 운", "good", "돈 운이 좋은 해입니다."],
+    isAdult && !grip && [luck.gain, "wealth", "돈 운", "good", "돈 운이 좋은 해입니다."],
+    grip && [grip.money.filter(({ hasRoot }) => hasRoot), "wealth", "돈 운", "good", "돈이 들어오고 그 돈을 쥘 힘도 있는 해입니다."],
+    grip && [grip.money.filter(({ hasRoot }) => !hasRoot), "wealth", "돈 들어옴", "change", "돈은 들어오지만 혼자 다 쥐기에는 힘이 부치는 해입니다. 쓸 곳을 먼저 정해 두세요."],
+    grip && [grip.roots.filter(({ hasMoney }) => !hasMoney), "grip", "쥘 힘", "good", "들어온 돈을 쥘 힘이 생기는 해입니다."],
     isAdult && [luck.leak, "loss", "손재수", "care", "사람 때문에 돈이 나가기 쉬우니 빌려주거나 보증 서는 일을 조심하세요."],
     [luck.papers, "document", paper, "good", `${paper}이 좋은 해입니다.`],
     [luck.checks, "document", paper, "care", isAdult ? "문서운이 안 좋으니 계약을 조심하세요." : "공부운이 안 좋으니 양을 줄이고 기본을 챙기세요."],
@@ -186,6 +239,12 @@ function readTopics(analysis, terms) {
     .filter(({ yearStart }) => yearStart !== undefined && topicAge(analysis, yearStart) + 9 >= 60 && topicAge(analysis, yearStart) <= 79)
     .map(({ yearStart, pillar }) => ({ from: topicAge(analysis, yearStart), pillar, label: readFlow(parsePillar(pillar), analysis.dayMaster, analysis.pillars, analysis.classic.gods).label }));
   const months = readMonths(analysis, terms);
+  const grip = isAdult && readGrip(analysis), gifts = readGifts(analysis), outing = readOuting(analysis), hobby = readHobby(analysis);
+  const giftLines = [
+    isAdult && gifts.seat && "돈방석: 태어난 날의 지지, 곧 내가 깔고 앉은 자리가 돈을 뜻하는 재성입니다.",
+    gifts.hands && `손재주: 재주와 표현을 뜻하는 식상이 ${countGroup(analysis, "식상")}개로 강합니다.`,
+  ].filter(Boolean);
+  const outingLead = { 밖: "집 안에만 있기보다 밖으로 다녀야 풀리는 사주입니다.", 안: "한자리에서 힘을 모을 때 풀리는 사주입니다.", "": "" }[outing.side];
   const { targets } = analysis.needs;
   const samjae = readSamjae(analysis);
   const samjaeText = samjae.years.map(({ year, name, label }) => `${year}년 ${name}(그해 운은 ${label})`).join(", ");
@@ -202,8 +261,18 @@ function readTopics(analysis, terms) {
   return [
     isAdult && {
       id: "wealth", title: "재산 늘리기", lead: `${withParticle(wealth.lean, "이", "가")} 어울립니다.`,
-      lines: [`돈의 모양: ${wealth.shape}`, `${wealth.why}입니다.`, yearLine("돈 운이 좋은 해", gain), yearLine("사람 때문에 돈이 나가기 쉬워 주의할 해", leak)],
-      value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. 돈 운이 좋은 해: ${listYears(gain)}. 사람 때문에 돈이 나가기 쉬워 주의할 해: ${listYears(leak)}`, basis: "십성",
+      lines: [`돈의 모양: ${wealth.shape}`, `${wealth.why}입니다.`, ...(grip ? [] : [yearLine("돈 운이 좋은 해", gain), yearLine("사람 때문에 돈이 나가기 쉬워 주의할 해", leak)])],
+      value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. ${grip ? "해마다의 돈은 '돈과 쥘 힘'을 따름" : `돈 운이 좋은 해: ${listYears(gain)}. 사람 때문에 돈이 나가기 쉬워 주의할 해: ${listYears(leak)}`}`, basis: "십성",
+    },
+    grip && {
+      id: "grip", title: "돈과 쥘 힘", lead: `돈은 타고났지만 혼자 다 쥐기에는 힘이 부칩니다. ${leadYears(grip.roots)}에 쥘 힘이 생깁니다.`,
+      lines: [yearLine("돈이 들어오는 해", grip.money), yearLine("힘을 보태 주는 해", grip.helps), yearLine("쥘 힘이 생기는 해", grip.roots), `쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, "돈 글자는 많은데 나를 받치는 힘이 약한 사주(재다신약)라 둘을 나눠 봅니다."],
+      value: `재다신약. 올해부터 12년을 셈. 돈이 들어오는 해: ${listYears(grip.money)}. 힘을 보태 주는 해: ${listYears(grip.helps)}. 쥘 힘이 생기는 해: ${listYears(grip.roots)}. 쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, basis: "『삼명통회』 권6 재다신약. 때를 가르는 방법은 앱의 기준",
+    },
+    giftLines.length && {
+      id: "gift", title: isAdult && gifts.seat ? (gifts.hands ? "돈방석과 손재주" : "돈방석") : "손재주",
+      lead: isAdult && gifts.seat ? `돈방석에 앉은 사주입니다.${gifts.hands ? " 손재주도 타고났습니다." : ""}` : "손재주를 타고났습니다.",
+      lines: giftLines, value: giftLines.join(" "), basis: "일지의 재성, 식상",
     },
     {
       id: "months", title: "달마다의 흐름", lead: "", lines: [],
@@ -220,9 +289,14 @@ function readTopics(analysis, terms) {
     },
     {
       id: "move", title: "이동과 여행",
-      lead: travels.length ? `${leadYears(travels)}에 이동수가 있습니다.` : stars.horse.seats.length ? "한곳에 있기보다 돌아다녀야 풀리는 사주입니다." : "",
-      lines: [seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves), "움직이는 해는 좋고 나쁨이 아니라 변화가 생기는 해입니다."],
-      value: `역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충",
+      lead: travels.length ? `${leadYears(travels)}에 이동수가 있습니다.` : outingLead,
+      lines: [outing.side && `${outingLead} ${outing.why}.`, seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves), "움직이는 해는 좋고 나쁨이 아니라 변화가 생기는 해입니다."].filter(Boolean),
+      value: `${outing.side ? `${outingLead} 까닭: ${outing.why}. ` : "안과 밖 어느 쪽이라고 할 근거는 없음. "}역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충, 십성",
+    },
+    hobby.length && {
+      id: "hobby", title: "기운을 살리는 취미", lead: `${withParticle(hobby[0].activity, "이", "가")} 잘 맞습니다.`,
+      lines: [...hobby.map(({ group, element, activity }) => `${activity}: 이 사람에게 필요한 ${elementNature[element]} 기운이 ${group}입니다.`), "취미마다 오행이 정해져 있는 것은 아니고, 필요한 기운의 십성으로 본 것입니다."],
+      value: hobby.map(({ group, element, activity }) => `${activity}(용신 ${withParticle(element, "이", "가")} ${group})`).join(", "), basis: "용신의 십성. 활동으로 옮긴 말은 앱의 기준",
     },
     {
       id: "charm", title: isAdult ? "인기와 매력" : "친구와 재주",
@@ -286,7 +360,7 @@ function readPairTopics(mine, theirs, relation) {
   const children = mine.input.gender === theirs.input.gender ? [] : people.map(readChildren);
   const known = children.filter(Boolean);
   const counts = known.map(({ count }) => count).sort((x, y) => x - y);
-  const wealth = people.map(readWealth);
+  const wealth = people.map(readWealth), grips = people.map(readGrip);
   // 이름을 모르거나 두 이름이 같으면 "나", "상대"로 부른다.
   const names = people.map(({ input }) => String(input.name || "").trim());
   const hasNames = names.every((name) => /[가-힣]$/.test(name) && name !== "이름 없음") && names[0] !== names[1];
@@ -311,8 +385,8 @@ function readPairTopics(mine, theirs, relation) {
     {
       id: "wealth", title: "함께 모으는 재산",
       lead: wealth[0].lean === wealth[1].lean ? `두 사람 모두 ${withParticle(wealth[0].lean, "이", "가")} 어울립니다.` : `${is[0]} ${wealth[0].lean}, ${is[1]} ${withParticle(wealth[1].lean, "이", "가")} 어울립니다.`,
-      lines: wealth.map(({ shape, why }, index) => `${who[index]}: ${shape}. ${why}입니다.`),
-      value: `${who[0]}: ${wealth[0].shape}, ${wealth[0].lean} / ${who[1]}: ${wealth[1].shape}, ${wealth[1].lean}`, basis: "십성",
+      lines: [...wealth.map(({ shape, why }, index) => `${who[index]}: ${shape}. ${why}입니다.`), ...grips.map((grip, index) => grip && `${is[index]} 돈은 타고났지만 쥘 힘이 약합니다. ${leadYears(grip.roots)}에 쥘 힘이 생깁니다.`)].filter(Boolean),
+      value: wealth.map(({ shape, lean }, index) => `${who[index]}: ${shape}, ${lean}${grips[index] ? `. 재다신약이라 돈이 들어오는 해(${listYears(grips[index].money)})와 쥘 힘이 생기는 해(${listYears(grips[index].roots)})를 나눠 봄. 쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grips[index])}` : ""}`).join(" / "), basis: "십성",
     },
   ].filter(Boolean);
 }

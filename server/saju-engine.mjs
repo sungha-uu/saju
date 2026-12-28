@@ -62,7 +62,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readGifts, readOuting, readHobby, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },

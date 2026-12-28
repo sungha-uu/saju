@@ -681,12 +681,13 @@ function verdictPrompt(analysis) {
   }).join("\n");
 }
 
+// 재다신약인 사람에게 겁재는 돈을 함께 쥐어 줄 힘이라 손재수로 보지 않는다(『삼명통회』 권6 "財多身弱，遇之為奇").
 // 손재수는 겁재가, 구설수는 원국에 관성이 드러난 사람에게 상관이 천간으로 들어올 때(상관견관)만 적는다.
 function cautionText(analysis, pillar) {
   const { letters, clashes } = readPeriod(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods);
   if (clashes.some((seat) => ["월지", "일지"].includes(seat))) return `${flowText(analysis, pillar)}, 조심할 점은 붙이지 않음`;
   const [upper] = letters;
-  const caution = upper.tenGod === "겁재" ? "손재수" : upper.tenGod === "상관" && countGroup(analysis, "관성") ? "구설수" : letters.every(({ value }) => value < 0) ? "무리하지 말 것" : "";
+  const caution = upper.tenGod === "겁재" && !isWealthHeavy(analysis) ? "손재수" : upper.tenGod === "상관" && countGroup(analysis, "관성") ? "구설수" : letters.every(({ value }) => value < 0) ? "무리하지 말 것" : "";
   return `${flowText(analysis, pillar)}, 조심할 점 ${caution || "없음"}`;
 }
 

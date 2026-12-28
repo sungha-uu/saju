@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
 const chart = (stem, yinyang, element, hourStem, hourBranch, gender = "남성") => ({ dayMaster: { stem, yinyang, element }, pillars: { hour: { stem: hourStem, branch: hourBranch } }, input: { gender } });
@@ -32,7 +32,17 @@ for (let year = 1950; year <= 2005; year += 5) {
     charts.push(analysis);
     const topics = readTopics(analysis, terms);
     for (const { id, lead, lines } of topics) assert.ok(typeof lead === "string" && Array.isArray(lines) && (!lead || /[.]$/.test(lead)), id);
-    assert.equal(topics.length, 13);
+    const grip = readGrip(analysis), gifts = readGifts(analysis), hobby = readHobby(analysis);
+    assert.equal(topics.length, 13 + [grip, gifts.seat || gifts.hands, hobby.length].filter(Boolean).length);
+    if (grip) {
+      assert.ok(grip.roots.length >= 1 && grip.money.length >= 1);
+      assert.ok(!readYearMarks(analysis)(grip.roots[0].year).some(({ id }) => id === "loss"));
+    }
+    add("돈과 쥘 힘(재다신약)", grip ? "해당" : "아님");
+    add("돈방석", gifts.seat ? "있음" : "없음");
+    add("손재주", gifts.hands ? "있음" : "없음");
+    add("밖이나 안", readOuting(analysis).side || "말하지 않음");
+    add("맞는 취미", hobby[0]?.group || "말하지 않음");
     const marksOf = readYearMarks(analysis);
     for (const { year, name } of readSamjae(analysis).years) assert.ok(marksOf(year).some((mark) => mark.label === name));
     for (let offset = 0; offset < 10; offset += 1) {
@@ -62,7 +72,7 @@ charts.forEach((mine, index) => {
 for (const [name, counts] of Object.entries(tally)) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([key, count]) => [key, (count / charts.length) * 100]);
   console.log(`${name}: ${rows.map(([key, rate]) => `${key} ${rate.toFixed(1)}%`).join(", ")}`);
-  if (["재산", "자녀 노래", "자녀 순서"].includes(name)) assert.ok(rows[0][1] < 50, `${name}이 한쪽으로 몰립니다.`);
+  if (["재산", "자녀 노래", "자녀 순서", "맞는 취미"].includes(name)) assert.ok(rows[0][1] < 50, `${name}이 한쪽으로 몰립니다.`);
 }
 
 const months = readMonths(charts[0], terms);
