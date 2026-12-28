@@ -705,9 +705,10 @@ function lifeFlowPrompt(analysis) {
   };
   const cycles = daewoon.cycles.filter((cycle) => cycle.ageStart <= 80);
   const monthStem = `${pillars.month.stem}${pillars.month.branch}`;
-  // 첫 대운 전도 한 구간으로 보고 월주를 쓴다. 나이는 짚는 해와 같이 연도 차이로 센다.
+  // 첫 대운 전도 한 구간으로 보고 월주를 쓴다. 한 해뿐이면 지금이 그해일 때만 넣는다. 나이는 짚는 해와 같이 연도 차이로 센다.
+  const isBeforeCycles = thisYear < cycles[0].yearStart;
   const spans = [
-    cycles[0].yearStart > birthYear && { from: birthYear, to: cycles[0].yearStart - 1, pillar: monthStem, name: "첫 대운 전, 월주", isNow: thisYear < cycles[0].yearStart },
+    cycles[0].yearStart > birthYear + (isBeforeCycles ? 0 : 1) && { from: birthYear, to: cycles[0].yearStart - 1, pillar: monthStem, name: "첫 대운 전, 월주", isNow: isBeforeCycles },
     ...cycles.map((cycle) => ({ from: cycle.yearStart, to: cycle.yearStart + 9, pillar: cycle.pillar, name: "대운", isNow: thisYear >= cycle.yearStart && thisYear <= cycle.yearStart + 9 })),
   ].filter(Boolean);
   const byScore = (a, b) => b.score - a.score || a.year - b.year;
@@ -728,11 +729,12 @@ function lifeFlowPrompt(analysis) {
   const pastCount = picked.filter(({ year }) => year < thisYear).length;
   pick(spans.flatMap(yearsOf).filter(({ year, score }) => year < thisYear && score === 3), 2 - pastCount);
 
+  const range = (from, to) => (from === to ? `${from}` : `${from}~${to}`);
   const lines = spans.map((span) => {
     const [stem, branch] = span.pillar;
     const when = span.isNow ? `지금, 이 구간의 ${thisYear - span.from + 1}년째` : span.from > thisYear ? "앞으로" : "지나온 때";
     const years = picked.filter(({ year }) => year >= span.from && year <= span.to).sort((a, b) => a.year - b.year);
-    return `- 만 ${span.from - birthYear}~${span.to - birthYear}세(${span.from}~${span.to}년), ${when}. ${span.pillar} ${span.name}, ${periodText(analysis, { stem, branch })}, ${flowText(analysis, { stem, branch })}${years.map(({ text }) => `\n  - 콕 집을 나이: ${text}`).join("")}`;
+    return `- 만 ${range(span.from - birthYear, span.to - birthYear)}세(${range(span.from, span.to)}년), ${when}. ${span.pillar} ${span.name}, ${periodText(analysis, { stem, branch })}, ${flowText(analysis, { stem, branch })}${years.map(({ text }) => `\n  - 콕 집을 나이: ${text}`).join("")}`;
   });
   return `[인생 흐름] 나이는 모두 만 나이(그해 생일이 지난 뒤)
 ${lines.join("\n")}
