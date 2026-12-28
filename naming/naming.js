@@ -238,6 +238,16 @@ function gradeReasons(pair, strokes, need, options) {
   return reasons;
 }
 
+// 화면에 나온 이름을 한자까지 그대로 다시 설명한다. 자료에 없는 글자나 음이면 null.
+export function describeShown(hanja, need, surname, given, chars, givenOptions = {}) {
+  const options = { ...defaultOptions, ...givenOptions };
+  const entries = [...chars].map((char, index) => (hanja.byReading.get([...given][index]) || []).find((entry) => entry.char === char));
+  if (entries.length !== [...given].length || entries.some((entry) => !entry)) return null;
+  const pair = entries.map((entry, index) => judgeSyllable([...given][index], entry, need, options));
+  const grades = pair.length === 2 ? strokeGrades(surname.strokes, entries[0].strokes, entries[1].strokes) : [];
+  return describeName({ name: given, pair, grades }, surname, need, options);
+}
+
 // 사용자가 적은 한글 이름에 맞는 한자를 찾아 등급을 매긴다.
 export function checkName(hanja, need, surname, gender, given, givenOptions = {}, limit = 5) {
   const options = { ...defaultOptions, ...givenOptions };

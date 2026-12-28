@@ -11,6 +11,7 @@ echo '{"service":"saju","input":{"person":{...},"question":""}}' | node server/s
 - `voice`: `taero`(태로선생) 또는 `soro`(소로, 기본). 계산은 같고 풀이의 말투만 다르다. `saju`에서는 `person.name`이 두 글자에서 다섯 글자의 한글이면 이름 초성의 오행도 풀이 자료에 넣는다.
 - 출력: `result`(화면용 값), `prompt`(웹 GPT용), `interpretPrompt`(서버의 Claude용)
 - `daily`의 `result.today`는 연·월·일진이고, 사람을 넣으면 기둥마다 `meets`(`letters`: 천간·지지의 `element`, `tenGod`, `group`, `role`(용신·희신·기신 또는 빈 값), `clashes`, `unions`: 부딪히거나 어울리는 내 자리, `levels`)가 붙는다. `result.signs`(`name`, `good`, `reason`)는 오늘을 부르는 말, `result.lucky`(`element`, `numbers`, `role`)는 행운의 숫자다. `result.hours`는 오늘의 열두 시각(`from`, `to`, `pillar`, `isPast`, `isNow`, `pick`(AI가 권하는 때 `good`, 말리는 때 `bad`), `meets`, `levels`)이다.
+- `ask`(선택, 모든 `service`): 결과 아래에서 받은 질문. `{ question(500자까지), reading(앞서 들려준 풀이), asked: [{ question, answer }](오래된 것부터), at: "YYYY-MM-DDTHH:MM"(결과를 낸 한국 시각) }`. 나머지 입력은 결과를 낼 때와 같게 보낸다. 있으면 `at`의 시각으로 다시 계산하고, `interpretPrompt`는 그 질문에만 답하는 프롬프트가 된다. 답의 첫 줄은 `## 답`이다. `reading`과 `asked`의 길이는 제한하지 않는다. `naming`은 `kept: [{ name, hanja }]`(성 뺀 이름)와 `given: ["하온"]`, `birthday`는 `pick: { date, start }`를 함께 받는다. 기준은 `docs/question-rules.md`.
 - 입력 오류는 `{ ok: false, code, message }`이고, `message`는 사용자에게 그대로 보여 줘도 되는 문장이다.
 
 요청이 이어지는 서버에서는 `node server/worker.mjs`를 켜 두고 한 줄에 `{"id","service","input"}` 하나씩 넣는다. 답도 한 줄씩 같은 `id`로 나온다.
