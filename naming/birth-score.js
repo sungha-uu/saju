@@ -61,12 +61,12 @@ function scoreClash({ pillars }) {
   return [10 - found.length * 5, found.length ? `${found.map(([a, b]) => `${seatNames[a]} ${and(pillars[a].branch, `${seatNames[b]} ${pillars[b].branch}`)}`).join(", ")}가 충으로 부딪힙니다.` : "네 지지 가운데 충으로 부딪히는 글자가 없습니다."];
 }
 
-// periods: 성별마다 첫 여섯 대운 가운데 용신이 들어오는 수. 성별을 모르면 평균한다.
+// periods: 성별마다 첫 여섯 대운의 판정(좋음 1, 보통 0, 나쁨 -1). 풀이의 대운과 같은 판정이다. 보통은 반으로 세고, 성별을 모르면 평균한다.
 function scoreLuck({ periods }) {
-  const count = periods.reduce((sum, item) => sum + item, 0) / periods.length;
-  return [(count / 6) * 10, periods.length > 1 && periods[0] !== periods[1]
-    ? `첫 여섯 대운 가운데 용신이 들어오는 때는 남아면 ${periods[0]}번, 여아면 ${periods[1]}번입니다.`
-    : `첫 여섯 대운 가운데 용신이 들어오는 때는 ${periods[0]}번입니다.`];
+  const share = (levels) => levels.reduce((sum, level) => sum + (level + 1) / 2, 0) / levels.length;
+  const says = periods.map((levels) => [["좋음", 1], ["보통", 0], ["나쁨", -1]].map(([name, value]) => `${name} ${levels.filter((level) => level === value).length}번`).join(", "));
+  const points = (periods.reduce((sum, levels) => sum + share(levels), 0) / periods.length) * 10;
+  return [points, says.length > 1 && says[0] !== says[1] ? `첫 여섯 대운은 남아면 ${says[0]}, 여아면 ${says[1]}입니다.` : `첫 여섯 대운은 ${says[0]}입니다.`];
 }
 
 function scoreRelations({ pillars }) {
@@ -179,7 +179,7 @@ const items = [
   ["climate", "계절에 필요한 글자", "『궁통보감』이 먼저 꼽는 글자 6점, 그다음 글자 4점(그다음이 없으면 먼저 꼽는 글자가 10점). 지지 속에만 있으면 절반", scoreClimate],
   ["strength", "힘의 균형", "일간을 돕는 글자가 절반에 가까울수록 7점까지, 지지에 뿌리가 있으면 3점", scoreStrength],
   ["clash", "충 없음", "충이 없으면 10점, 하나면 5점, 둘부터 0점", scoreClash],
-  ["luck", "대운", "첫 여섯 대운 가운데 용신이 들어오는 비율", scoreLuck],
+  ["luck", "대운", "첫 여섯 대운을 풀이와 같은 판정으로 보아 좋음은 1, 보통은 0.5, 나쁨은 0으로 센 비율", scoreLuck],
   ["relations", "합과 형·파·해", "6점에서 시작해 육합마다 2점, 삼합이면 4점을 더하고, 형·파·해인 짝마다 3점을 뺌. 『삼명통회』 기준", scoreRelations],
   ["tengods", "십성의 고름", "한쪽에 몰린 글자가 둘까지면 10점, 셋이면 7점, 넷이면 4점, 다섯이면 1점", scoreTenGods],
   ["pattern", "격국", "『자평진전』 기준. 격을 이루는 글자가 천간에 있으면 10점, 지지에만 있으면 8점, 없으면 4점이고, 격을 깨는 것이 있으면 4점을 뺌. 유파마다 보는 법이 다름", scorePattern],

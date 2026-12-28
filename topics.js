@@ -316,7 +316,7 @@ function readTopics(analysis, terms) {
       id: "move", title: "이동과 여행", ...(outing.side && !stars.horse.seats.length && { method: "우리 방식" }),
       lead: travels.length ? `${leadYears(travels)}에 이동수가 있습니다.` : outingLead,
       lines: [outing.side && `${outingLead} ${outing.why}.`, seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves), "움직이는 해는 좋고 나쁨이 아니라 변화가 생기는 해입니다."].filter(Boolean),
-      value: `${outing.side ? `${outingLead} 까닭: ${outing.why}. ` : "안과 밖 어느 쪽이라고 할 근거는 없음. "}역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충, 십성",
+      value: `${outing.side ? `${outingLead} 까닭: ${outing.why}. ` : ""}역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충, 십성",
     },
     {
       id: "hobby", title: "기운을 살리는 취미", lead: `${withParticle(hobby.names.filter((_, index) => index % (hobby.elements.length + 1) === 0).slice(0, 2).map(({ name }) => name).join(", "), "이", "가")} 잘 맞습니다.`,
