@@ -155,9 +155,8 @@ function scoreStars({ pillars, stars }) {
   const holds = (letter, inStem) => seats.some((seat) => pillars[seat][inStem ? "stem" : "branch"] === letter);
   const triad = triads.find((item) => item.includes(month));
   const virtues = [holds(heavenVirtue[month], virtueInStem.includes(month)) && "천덕귀인", holds(moonVirtue[triad], true) && "월덕귀인"].filter(Boolean);
-  const movers = [["역마", stars.horse], ["도화", stars.flower], ["화개", stars.canopy]].filter(([, star]) => star.seats.length).map(([name]) => name);
-  const found = [stars.noble.seats.length && "천을귀인", ...virtues, stars.literary.seats.length && "문창귀인", ...movers].filter(Boolean);
-  return [(stars.noble.seats.length ? 4 : 0) + (virtues.length ? 2 : 0) + (stars.literary.seats.length ? 2 : 0) + (movers.length ? 2 : 0), found.length ? `${subject(found.join(", "))} 있습니다.` : "귀인과 역마, 도화, 화개가 없습니다."];
+  const found = [stars.noble.seats.length && "천을귀인", ...virtues, stars.literary.seats.length && "문창귀인"].filter(Boolean);
+  return [(stars.noble.seats.length ? 5 : 0) + (virtues.length ? 2.5 : 0) + (stars.literary.seats.length ? 2.5 : 0), found.length ? `${subject(found.join(", "))} 있습니다.` : "천을귀인, 천덕귀인, 월덕귀인, 문창귀인이 없습니다."];
 }
 
 // 부모 한 사람마다 10점: 일간의 사이 4점, 일지의 사이 3점, 아기의 용신을 겉에 둘 이상 가졌으면 3점. 두 사람이면 평균한다.
@@ -184,7 +183,7 @@ const items = [
   ["relations", "합과 형·파·해", "6점에서 시작해 육합마다 2점, 삼합이면 4점을 더하고, 형·파·해인 짝마다 3점을 뺌. 『삼명통회』 기준", scoreRelations],
   ["tengods", "십성의 고름", "한쪽에 몰린 글자가 둘까지면 10점, 셋이면 7점, 넷이면 4점, 다섯이면 1점", scoreTenGods],
   ["pattern", "격국", "『자평진전』 기준. 격을 이루는 글자가 천간에 있으면 10점, 지지에만 있으면 8점, 없으면 4점이고, 격을 깨는 것이 있으면 4점을 뺌. 유파마다 보는 법이 다름", scorePattern],
-  ["stars", "신살", "천을귀인 4점, 천덕이나 월덕귀인 2점, 문창귀인 2점, 역마·도화·화개 가운데 하나라도 있으면 2점", scoreStars],
+  ["stars", "귀인", "천을귀인 5점, 천덕이나 월덕귀인 2.5점, 문창귀인 2.5점이고 합은 반올림. 유파마다 보는 법이 다름", scoreStars],
   ["parents", "부모 사주와의 어울림", "부모마다 일간이 돕는 사이면 4점, 일지가 부딪히지 않으면 3점, 아기의 용신을 둘 이상 가졌으면 3점. 두 사람이면 평균", scoreParents],
 ];
 
