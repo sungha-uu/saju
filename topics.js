@@ -177,7 +177,7 @@ function readWealth(analysis) {
     ? rolls ? "큰 땅이나 상가처럼 굴리는 부동산" : "집과 땅처럼 오래 쥐는 부동산"
     : rolls ? "주식처럼 사고파는 돈" : steady || moving ? "예금과 연금처럼 꾸준히 쌓는 돈" : talent ? "내 기술과 가게처럼 재주에 들이는 돈" : "빚 없이 지키는 저축";
   const plain = [
-    { "쌓는 돈": "월급처럼 꾸준히 모이는 돈이 맞습니다.", "굴리는 돈": "장사나 사업처럼 크게 들어오고 나가는 돈이 많습니다.", "쌓는 돈과 굴리는 돈이 반씩": "월급처럼 모이는 돈과 사업처럼 오가는 돈이 함께 있습니다.", "재주로 버는 돈": "돈 글자는 드러나지 않지만 재주 글자가 있어, 재주를 팔아 버는 돈입니다." }[shape] || "돈 글자가 드러나지 않아, 버는 것보다 지키는 것이 먼저입니다.",
+    { "쌓는 돈": "월급처럼 꾸준히 모이는 돈이 맞습니다.", "굴리는 돈": "장사나 사업처럼 크게 들어오고 나가는 돈이 많습니다.", "쌓는 돈과 굴리는 돈이 반씩": "월급처럼 모이는 돈과 사업처럼 오가는 돈이 함께 있습니다.", "재주로 버는 돈": "타고난 돈복보다 재주가 앞서는 사주라, 재주를 살려 돈을 법니다." }[shape] || "큰돈을 좇기보다 번 돈을 지키는 것이 먼저인 사주입니다.",
     isLandMoney ? "이 사주에서는 돈을 뜻하는 글자가 곧 땅을 뜻하는 흙이라 부동산으로 봅니다." : land && "땅과 문서의 기운이 이 사주에 힘이 되어 부동산으로 봅니다.",
     isHeavy && "돈을 쥘 힘이 약해, 자주 굴리기보다 묶어 두는 쪽이 낫습니다.",
   ].filter(Boolean);
@@ -266,7 +266,8 @@ const meetingPlain = ({ signs, moves }) => {
   const text = [count > 1 ? "배우자를 뜻하는 글자가 둘이나 들어와 인연이 뚜렷합니다" : count && "배우자를 뜻하는 글자가 들어옵니다", fits && "배우자 자리와 잘 어울리는 글자가 들어옵니다"].filter(Boolean).join(". ");
   return `${text}.${moves ? " 다만 배우자 자리가 흔들려 사는 곳이나 생활이 함께 바뀌기 쉽습니다." : ""}`;
 };
-const meetingLine = (item) => `${item.year}년: ${meetingPlain(item)}`;
+// 까닭이 같은 해는 한 줄로 묶는다.
+const meetingLines = (items) => [...new Set(items.map(meetingPlain))].map((text) => `${items.filter((item) => meetingPlain(item) === text).map(({ year }) => `${year}년`).join(", ")}: ${text}`);
 
 function readBody({ dayMaster, classic }) {
   const most = Math.max(...classic.elements.map(({ count }) => count));
@@ -358,7 +359,10 @@ function readYearMarks(analysis) {
 const topicMethods = { wealth: "우리 방식", grip: "우리 방식", hobby: "우리 방식", hazard: "우리 방식", charm: "우리 방식", meeting: "우리 방식", wedding: "우리 방식", samjae: "민속" };
 // 풀이 끝의 표시에 쓰는 말. 풀이마다 달라지지 않게 자료에 적어 준다.
 const methodParts = { food: "음식 장사로 넓힌 천주", business: "간판을 달고 하는 사업", wealth: "재산의 갈래", grip: "쥘 힘이 생기는 때", hobby: "오행별 취미", hazard: "조심할 곳", charm: "인기로 넓힌 도화", meeting: "해를 고르는 법", wedding: "해를 고르는 법", move: "안과 밖 가르기" };
-const withMethod = (topic) => ({ method: topicMethods[topic.id] || "전통", ...topic });
+// 근거 줄의 용어에는 짧은 풀이를 붙인다.
+const basisWords = { 재다신약: "돈은 많고 힘은 약한 사주", 인성: "문서와 윗사람의 도움", 십성: "나와 다른 글자의 관계", 용신: "이 사주에 필요한 기운", 일지: "태어난 날의 아래 글자", 시주: "태어난 시의 두 글자", 월주: "달의 두 글자", 대운: "십 년마다의 운", 세운: "해마다의 운", 하도: "숫자를 오행에 짝지은 옛 그림", 물상: "오행을 사물에 빗댄 것" };
+const explainBasis = (basis) => Object.entries(basisWords).reduce((text, [word, meaning]) => text.replace(new RegExp(`(^|[ ,])${word}`), `$1${word}(${meaning})`), basis);
+const withMethod = (topic) => ({ method: topicMethods[topic.id] || "전통", ...topic, basis: explainBasis(topic.basis) });
 
 // { id, title, method, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
 // 어른에게만 맞는 주제는 만 19세부터 넣는다.
@@ -438,7 +442,7 @@ function readTopics(analysis, terms) {
     giftLines.length && {
       id: "gift", title: isAdult && gifts.seat ? (gifts.hands ? "돈방석과 손재주" : "돈방석") : "손재주",
       lead: isAdult && gifts.seat ? `돈방석에 앉은 사주입니다.${gifts.hands ? " 손재주도 타고났습니다." : ""}` : "손재주를 타고났습니다.",
-      lines: [isAdult && gifts.seat && "태어난 날의 아래 글자는 내가 깔고 앉은 자리입니다. 그 자리에 돈을 뜻하는 글자가 있습니다.", gifts.hands && `재주와 표현을 뜻하는 글자가 ${countGroup(analysis, "식상")}개 있어 손과 말로 하는 일이 잘 풀립니다.`].filter(Boolean), value: giftLines.join(" "), basis: "일지의 재성, 식상",
+      lines: [isAdult && gifts.seat && "태어난 날의 아래 글자는 내가 깔고 앉은 자리입니다. 그 자리에 돈을 뜻하는 글자가 있습니다.", gifts.hands && `재주와 표현을 뜻하는 글자가 ${countGroup(analysis, "식상")}개 있어 손과 말로 하는 일이 잘 풀립니다.`].filter(Boolean), value: giftLines.join(" "), basis: "일지의 돈 글자, 재주 글자",
     },
     // 앞은 옛 책의 천주이고, 음식 장사와 섞는 음식은 거기서 넓힌 말이다.
     kitchen && {
@@ -499,7 +503,7 @@ function readTopics(analysis, terms) {
     },
     isAdult && {
       id: "meeting", title: "인연이 드는 해", lead: meetings.length ? `${leadYears(meetings)}에 인연이 들어옵니다.` : "",
-      lines: meetings.map(meetingLine), value: meetings.map(meetingText).join(", ") || "앞으로 10년 안에는 뚜렷한 해가 없음", basis: "십성, 일지 육합",
+      lines: meetingLines(meetings), value: meetings.map(meetingText).join(", ") || "앞으로 10년 안에는 뚜렷한 해가 없음", basis: "십성, 일지 육합",
     },
     isAdult && {
       id: "children", title: "자녀 노래", lead: children ? childrenLead(children) : "",
@@ -601,7 +605,10 @@ function readPairTopics(mine, theirs, relation) {
     {
       id: "wedding", title: relation === "부부" ? "두 사람이 가까워지는 해" : relation === "썸" ? "인연이 깊어지는 해" : "결혼 시기",
       lead: shared.length ? `${leadYears(shared)}${relation === "부부" ? "에 두 사람이 가까워집니다" : relation === "썸" ? "에 두 사람의 인연이 깊어집니다" : "이 결혼하기 좋은 때입니다"}.` : `앞으로 10년 안에 겹치는 해는 없고, ${is[0]} ${oneLine(a)}, ${is[1]} ${oneLine(b)}입니다.`,
-      lines: shared.length ? shared.map((item) => `${item.year}년: 두 사람 모두에게 ${[item.mine, item.theirs].some(({ signs }) => signs.length > 1) ? "인연의 글자가 뚜렷하게" : "인연의 글자가"} 들어옵니다.`) : people.flatMap((_, index) => bestYears([a, b][index], 2).map((item) => `${who[index]} ${meetingLine(item)}`)),
+      lines: shared.length ? [true, false].flatMap((isClear) => {
+        const years = shared.filter(({ mine: { signs }, theirs: { signs: others } }) => isClear === (signs.length > 1 || others.length > 1));
+        return years.length ? [`${years.map(({ year }) => `${year}년`).join(", ")}: 두 사람 모두에게 인연의 글자가 ${isClear ? "뚜렷하게 " : ""}들어옵니다.`] : [];
+      }) : people.flatMap((_, index) => meetingLines(bestYears([a, b][index], 2)).map((line) => `${who[index]} ${line}`)),
       value: shared.length ? `두 사람 모두 인연의 신호가 있는 해: ${shared.map((item) => `${item.year}년(${who[0]} ${item.mine.signs.join(", ")} / ${who[1]} ${item.theirs.signs.join(", ")})`).join(", ")}` : `앞으로 10년 안에 신호가 겹치는 해는 없음. ${who[0]}: ${alone(a)}. ${who[1]}: ${alone(b)}`, basis: "십성, 일지 육합",
     },
     relation !== "썸" && children.length && {
