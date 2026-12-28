@@ -206,61 +206,10 @@ function timingLine(range) {
   return [range.ages, range.years].filter(Boolean).join(" · ") || "뚜렷한 구간 없음";
 }
 
-function renderReadingSection(analysis) {
-  const { reading } = analysis;
-  const block = (title, body) => `<div class="reading-block"><h5>${title}</h5>${[body].flat().map((text) => `<p>${text}</p>`).join("")}</div>`;
-  return `
-    <div class="result-section reading-section">
-      <p class="overline">한눈에 보는 풀이</p>
-      <h4 class="reading-metaphor">${reading.metaphor}</h4>
-      <p class="section-lead">${reading.personality}</p>
-      ${reading.extremeNote ? `<p class="reading-caution">${reading.extremeNote}</p>` : ""}
-      ${block("기운의 균형", reading.elementNotes)}
-      ${block(`타고난 힘: ${analysis.strength.label}`, reading.strengthNote)}
-      ${block("나에게 맞는 기운", reading.yongshinNote)}
-      ${block("금전", reading.money)}
-      ${block("일과 직장", [reading.work.text, reading.work.note].filter(Boolean))}
-      ${block("컨디션", [...reading.body, "생활 습관 참고이며 건강 상태를 판단하는 내용이 아닙니다."])}
-    </div>
-    <div class="result-section reading-section">
-      <h4>관운·가족·자리 풀이</h4>
-      <p class="section-lead">상담에서 흔히 하는 말을 이 사주의 자리와 기운으로 되짚은 참고용 추정입니다.</p>
-      ${reading.family.map((item) => block(item.title, [item.text, item.note].filter(Boolean))).join("")}
-    </div>
-    <div class="result-section">
-      <h4>언제 좋은가</h4>
-      <p class="section-lead">나이는 만 나이이고 10년 단위 흐름입니다. 연도는 올해부터 10년을 한 해씩 본 결과입니다.</p>
-      <div class="timing-list">
-        ${Object.entries(reading.timing)
-          .map(
-            ([name, range]) => `<div class="timing-row"><b>${name}</b><dl><dt class="luck-good">좋음</dt><dd>${timingLine(range.good)}</dd><dt class="luck-bad">주의</dt><dd>${timingLine(range.bad)}</dd></dl></div>`,
-          )
-          .join("")}
-        ${reading.changeYears ? `<div class="timing-row"><b>변화</b><p>${reading.changeYears}에 이사, 이직, 관계 변화가 들어오기 쉽습니다.</p></div>` : ""}
-      </div>
-    </div>
-  `;
-}
-
-function renderLuckChips(luck) {
-  const tones = { 좋음: "luck-good", 보통: "luck-normal", 주의: "luck-bad" };
-  return `<div class="luck-chips">${Object.entries(luck.levels).map(([name, level]) => `<span class="${tones[level]}">${name} ${level}</span>`).join("")}</div>`;
-}
-
-function levelsText(luck) {
-  return Object.entries(luck.levels).map(([name, level]) => `${name} ${level}`).join(", ");
-}
-
 function buildReadingPrompt(analysis) {
-  const { reading, strength } = analysis;
+  const { reading } = analysis;
   return `[앱의 풀이 판단]
 비유: ${reading.metaphor}
-일간 강약: ${strength.label} (일간을 돕는 기운 ${strength.support}%)
-기운의 균형: ${reading.elementNotes.join(" ")}
-금전 성향: ${reading.money}
 일 성향: ${reading.work.text}
-${reading.family.map((item) => `${item.title}: ${item.text}${item.note ? ` (${item.note})` : ""}`).join("\n")}
-컨디션 참고: ${reading.body.join(" ")}
-${Object.entries(reading.timing).map(([name, range]) => `${name}: 좋음 ${timingLine(range.good)} / 주의 ${timingLine(range.bad)}`).join("\n")}
-변화가 큰 해: ${reading.changeYears || "뚜렷한 해 없음"}${reading.extremeNote ? `\n주의: ${reading.extremeNote}` : ""}`;
+${reading.family.map((item) => `${item.title}: ${item.text}${item.note ? ` (${item.note})` : ""}`).join("\n")}`;
 }

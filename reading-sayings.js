@@ -13,26 +13,32 @@ function mainTenGod(analysis, seat) {
   return pillar ? getTenGod(analysis.dayMaster, stemInfo(branchInfo(pillar.branch).hidden[0])) : null;
 }
 
-// 천간이나 지지의 중심 글자에 그 기운이 드러나 있는지 본다. 지장간 곁다리에만 있으면 드러나지 않은 것으로 친다.
-function isGroupVisible(analysis, group) {
-  return Object.entries(analysis.pillars).some(([seat, pillar]) => {
-    if (!pillar) return false;
+// 일간을 뺀 글자 가운데 그 십성 묶음이 겉에 몇 개 있는지 센다. 지장간 곁다리에만 있으면 세지 않는다.
+function countGroup(analysis, group) {
+  return Object.entries(analysis.pillars).reduce((sum, [seat, pillar]) => {
+    if (!pillar) return sum;
     const stemGroup = seat === "day" ? null : readingTenGodGroups[getTenGod(analysis.dayMaster, stemInfo(pillar.stem))];
-    return stemGroup === group || readingTenGodGroups[mainTenGod(analysis, seat)] === group;
-  });
+    return sum + (stemGroup === group) + (readingTenGodGroups[mainTenGod(analysis, seat)] === group);
+  }, 0);
 }
 
+// 겉에 없으면 약함, 세 개 이상이거나 두 개로 가장 많으면 강함. 이 경계는 풀이를 위해 하네스가 정한 것이다.
 function groupPresence(analysis, group) {
-  const percent = analysis.strength.groups[group];
-  if (percent >= 25) return "강함";
-  return percent <= 8 && !isGroupVisible(analysis, group) ? "약함" : "보통";
+  const count = countGroup(analysis, group);
+  if (!count) return "약함";
+  return count >= 3 || (count === 2 && readingGroupOrder.every((other) => countGroup(analysis, other) <= 2)) ? "강함" : "보통";
 }
 
+function countTenGod(analysis, tenGod) {
+  return Object.entries(analysis.pillars).reduce((sum, [seat, pillar]) => (pillar ? sum + (seat !== "day" && getTenGod(analysis.dayMaster, stemInfo(pillar.stem)) === tenGod) + (mainTenGod(analysis, seat) === tenGod) : sum), 0);
+}
+
+// 앞의 십성이 강하고 뒤의 십성이 겉에 하나라도 있으면 맞는다.
 const sayingJobs = [
-  { key: "연구개발", groups: ["인성", "식상"], min: [25, 10], text: "배우는 힘과 만들어 내는 힘이 함께 있어 연구, 개발, 기획처럼 파고들어 결과물을 내는 일이 맞습니다." },
-  { key: "조직관리", groups: ["관성", "인성"], min: [20, 20], text: "책임과 배움이 이어져 공직, 관리, 자격이 필요한 일이 맞습니다." },
-  { key: "제작판매", groups: ["식상", "재성"], min: [20, 15], text: "만든 것을 돈으로 바꾸는 흐름이 있어 제작, 영업, 자기 사업이 맞습니다." },
-  { key: "경영재무", groups: ["재성", "관성"], min: [20, 20], text: "돈과 책임을 함께 다루는 힘이 있어 경영, 재무, 운영 관리가 맞습니다." },
+  { key: "연구개발", groups: ["인성", "식상"], text: "배우는 힘과 만들어 내는 힘이 함께 있어 연구, 개발, 기획처럼 파고들어 결과물을 내는 일이 맞습니다." },
+  { key: "조직관리", groups: ["관성", "인성"], text: "책임과 배움이 이어져 공직, 관리, 자격이 필요한 일이 맞습니다." },
+  { key: "제작판매", groups: ["식상", "재성"], text: "만든 것을 돈으로 바꾸는 흐름이 있어 제작, 영업, 자기 사업이 맞습니다." },
+  { key: "경영재무", groups: ["재성", "관성"], text: "돈과 책임을 함께 다루는 힘이 있어 경영, 재무, 운영 관리가 맞습니다." },
 ];
 
 const readingSayings = [
@@ -53,12 +59,12 @@ const readingSayings = [
     id: "parents",
     title: "부모",
     judge(analysis) {
-      const { tenGodScore, strength } = analysis;
+      const isStrong = groupPresence(analysis, "인성") === "강함";
       const motherSeat = ["month", "day"].some((seat) => mainTenGod(analysis, seat) === "정인");
-      if (strength.groups.인성 >= 25 && tenGodScore.percent.정인 > tenGodScore.percent.편인 && motherSeat) {
+      if (isStrong && countTenGod(analysis, "정인") > countTenGod(analysis, "편인") && motherSeat) {
         return { key: "어머니 영향 큼", text: "어머니를 뜻하는 정인이 크고 중심 자리에 있습니다. 어머니의 영향이 크고 부모를 마음에 두는 편으로 보아, 효자·효녀라는 말을 듣기 쉬운 모습입니다." };
       }
-      if (strength.groups.인성 >= 25) return { key: "보살핌 큼", text: "보살핌을 뜻하는 인성이 큽니다. 어른이나 스승의 도움을 받는 일이 많고 그만큼 기대도 받는 편으로 봅니다." };
+      if (isStrong) return { key: "보살핌 큼", text: "보살핌을 뜻하는 인성이 큽니다. 어른이나 스승의 도움을 받는 일이 많고 그만큼 기대도 받는 편으로 봅니다." };
       if (groupPresence(analysis, "인성") === "약함") return { key: "일찍 자립", text: "보살핌을 뜻하는 인성이 드러나지 않습니다. 부모와 사이가 나쁘다는 뜻이 아니라, 일찍부터 스스로 해결하려는 편으로 봅니다." };
       return { key: "무난", text: "부모를 뜻하는 기운이 한쪽으로 치우치지 않아 무난한 사이로 봅니다." };
     },
@@ -80,12 +86,15 @@ const readingSayings = [
     id: "job-type",
     title: "맞는 일",
     judge(analysis) {
-      const { groups } = analysis.strength;
+      const count = (group) => countGroup(analysis, group);
+      const sum = (job) => job.groups.reduce((total, group) => total + count(group), 0);
       const match = sayingJobs
-        .filter((job) => job.groups.every((group, index) => groups[group] >= job.min[index]))
-        .sort((a, b) => b.groups.reduce((sum, group) => sum + groups[group], 0) - a.groups.reduce((sum, group) => sum + groups[group], 0))[0];
+        .filter(({ groups: [main, helper] }) => groupPresence(analysis, main) === "강함" && count(helper))
+        .sort((a, b) => sum(b) - sum(a))[0];
       if (match) return { key: match.key, text: match.text };
-      const top = [...readingGroupOrder].sort((a, b) => groups[b] - groups[a])[0];
+      // 가장 많은 십성이 여럿이면 태어난 달의 십성을 앞세운다.
+      const season = readingTenGodGroups[mainTenGod(analysis, "month")];
+      const top = [...readingGroupOrder].sort((a, b) => count(b) - count(a) || (b === season) - (a === season))[0];
       return { key: `${top} 중심`, text: readingWorkStyle[top] };
     },
   },
@@ -113,9 +122,7 @@ function countStableHours(analysis, saying, key) {
   return branches.filter((_, index) => {
     const hour = calculateHourPillar(analysis.pillars.day.stem, `${String(index * 2).padStart(2, "0")}:00`);
     const pillars = { ...analysis.pillars, hour };
-    const tenGodScore = calculateTenGodScore(analysis.dayMaster, pillars);
-    const strength = judgeStrength(analysis.dayMaster, tenGodScore);
-    return saying.judge({ ...analysis, pillars, tenGodScore, strength }).key === key;
+    return saying.judge({ ...analysis, pillars }).key === key;
   }).length;
 }
 

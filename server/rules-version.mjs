@@ -10,7 +10,7 @@ const read = (path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "
 export const harnessPath = "docs/sayings-harness.md";
 
 const versionSection = /## 규칙 버전\n[\s\S]*?(?=\n## )/;
-const ruleFiles = ["docs/reading-rules.md", "reading.js", "reading-data.js", "reading-sayings.js", "server/name-elements.mjs"];
+const ruleFiles = ["docs/reading-rules.md", "reading.js", "classic.js", "reading-data.js", "reading-sayings.js", "server/name-elements.mjs"];
 const instructionNames = ["appReportInstructions", "soroVoice", "taeroVoice", "counselorTone", "sajuFields", "evidenceNote", "nameNote", "dailyInstructions"];
 
 // AI에 넘길 때 쓴다. 버전 기록은 풀이 기준이 아니므로 뺀다.
@@ -34,7 +34,7 @@ export function rulesFingerprint() {
     return text;
   });
   const app = read("app.js");
-  const functions = ["lifeFlowPrompt", "todaySigns", "luckyNumbers", "analyzeToday", "todayPrompt", "buildDailyPrompt"].map((name) => {
+  const functions = ["periodText", "flowText", "cautionText", "lifeFlowPrompt", "todaySigns", "luckyNumbers", "analyzeToday", "todayPrompt", "buildDailyPrompt"].map((name) => {
     const source = app.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n}\\n`))?.[0];
     if (!source) throw new Error(`app.js에서 ${name}를 찾을 수 없습니다. 이름을 바꿨다면 server/rules-version.mjs도 고치세요.`);
     return source;

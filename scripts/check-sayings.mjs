@@ -9,7 +9,7 @@ import { rulesVersionProblems } from "../server/rules-version.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
-const source = ["reading-data.js", "reading-sayings.js", "reading.js", "app.js"].map(read).join("\n").replace(/\ninit\(\);\s*$/, "\n");
+const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js"].map(read).join("\n").replace(/\ninit\(\);\s*$/, "\n");
 const app = vm.runInNewContext(`${source}\n({ readingSayings, analyzeSaju, applySolarTermPillars })`, { Intl, Date, console });
 
 const { names, years } = JSON.parse(read("data/solar-terms.json"));

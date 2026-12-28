@@ -49,7 +49,7 @@ function loadApp() {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "analyzeSaju, readClassic, readPeriod, readNeeds, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "analyzeSaju, readPeriod, godsText, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date, console, fetch: fetchLocal, window: {} },
@@ -111,6 +111,7 @@ function describePerson(app, person, day, fallbackName) {
     metaphor: analysis.reading.metaphor,
     pillars: describePillars(app, analysis.pillars),
     elements: analysis.elementScore.percent,
+    classic: analysis.classic,
   };
 }
 
@@ -173,11 +174,6 @@ function describeNaming(hanja, need, surname, gender, options, limit, extra) {
   return { initials: gradeInitials(need, options.basis), names, nameCount, combinations, exhausted, hints: nameCount < 5 ? relaxHints(hanja, need, surname, gender, options) : [] };
 }
 
-// 기준마다 먼저 꼽는 용신을 이유와 함께 적는다. 하나로 합치지 않는다.
-const godsText = ({ climate, balance }) => [
-  `계절로 보면(조후, 『${climate.book}』) ${climate.first.element}이 먼저${climate.next.length ? `, 그다음은 ${climate.next.map(({ element }) => element).join(", ")}` : ""}입니다.`,
-  balance.choices.length ? `힘의 균형으로 보면(억부) ${balance.choices.map(({ element }) => element).join(" 또는 ")}입니다.` : "힘의 균형(억부)으로는 강약이 갈려 정하지 않았습니다.",
-].join(" ");
 const conditionText = ({ met, total, score, conditions = [] }) => [`조건 ${total}개 중 ${met}개 맞음(${score}점)`, ...conditions.filter((item) => !item.met).map((item) => `안 맞은 것: ${item.detail}`)].join(" ");
 const nameLines = ({ names }) => names.map((item) => `- ${item.name}(${item.hanja}): ${item.syllables.map((part) => `${part.hanja} ${part.words.join("·")} / 한자 ${part.element || "없음"} / 초성 ${part.initialElement}`).join(", ")} / ${conditionText(item)}`).join("\n");
 const namingOptionText = (options) => ["한자의 부수와 뜻", options.initial && `초성(${options.basis === "haerye" ? "훈민정음 해례본" : "작명소 방식"} 기준)`, options.vowel && "모음", options.strokes && "81수리 획수(원획)"].filter(Boolean).join(", ");
@@ -189,9 +185,8 @@ async function readNamingCase(app, input) {
   const surname = readSurname(hanja, input.surname);
   const options = readNamingOptions(input.options);
   const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "아기"), ""));
-  const classic = app.readClassic(analysis.dayMaster, analysis.pillars);
-  const need = app.readNeeds(classic.gods);
-  const reason = godsText(classic.gods);
+  const { classic, needs: need } = analysis;
+  const reason = app.godsText(classic.gods);
   const base = {
     surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
     pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic,
@@ -252,20 +247,19 @@ async function calculateBirthday(app, input) {
     const day = await app.fetchSajuDay(birthDate, birthTime, "양력");
     if (!day) return null;
     const [analysis, ...others] = (gender ? [gender] : ["남성", "여성"]).map((who) => app.analyzeSaju(toSajuData({ name: "", birthDate, birthTime, calendar: "양력", gender: who }, day, "")));
-    const classic = app.readClassic(analysis.dayMaster, analysis.pillars);
-    const { targets } = app.readNeeds(classic.gods);
+    const { classic, needs: { targets } } = analysis;
     const countLuck = ({ daewoon }) => daewoon.cycles.slice(0, 6).filter(({ pillar }) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods).letters.some(({ element }) => targets.includes(element))).length;
     return { analysis, classic, periods: [analysis, ...others].map(countLuck) };
   };
   const { calendar, best } = await chooseBirthDays(analyze, dueDate, { allHours: input.allHours === true, includeEarly: input.includeEarly === true, includeLate: input.includeLate === true, today });
   const describeTime = ({ branch, start, end, steadyFrom, score, parts, met, total, conditions, analysis, classic }) => ({
     branch, start, end, steadyFrom, score, parts: parts.map((part) => ({ ...part, points: Math.round(part.points * 10) / 10 })), met, total, conditions, reasons: { good: conditions.filter((item) => item.met).map(({ detail }) => withHanja(detail)), weak: conditions.filter((item) => !item.met).map(({ detail }) => withHanja(detail)) },
-    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, need: app.readNeeds(classic.gods), yongshin: app.readNeeds(classic.gods).targets[0],
+    pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic, need: analysis.needs, yongshin: analysis.needs.targets[0],
   });
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();
   const days = best.map(({ date, weekday, weeks, days: extraDays, zone, times }) => {
-    const naming = describeNaming(hanja, app.readNeeds(times[0].classic.gods), surname, gender, options, 5, { exclude: shown });
+    const naming = describeNaming(hanja, times[0].analysis.needs, surname, gender, options, 5, { exclude: shown });
     naming.names.forEach(({ name }) => shown.add(name.slice(surname.hangul.length)));
     return { date, weekday, weeks, days: extraDays, zone, times: times.slice(0, 3).map(describeTime), naming };
   });
@@ -284,7 +278,7 @@ function describeSaju(app, analysis) {
   const { reading, strength, usefulGods, daewoon, sewoon, calendarDay } = analysis;
   const section = (title, body) => ({ title, paragraphs: [body].flat().filter(Boolean).map(withHanja) });
   const god = usefulGods.yongshin;
-  const classic = app.readClassic(analysis.dayMaster, analysis.pillars);
+  const { classic } = analysis;
   const meet = (pillar) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods);
   return {
     name: analysis.input.name,
@@ -327,7 +321,7 @@ async function calculate(app, service, input) {
     const person = readPerson(input.person, "본인");
     const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "본인"), question));
     const result = describeSaju(app, analysis);
-    const named = nameElements(person.name.replace(/\s/g, ""), { pillars: result.pillars, dayElement: result.dayMaster.element, percent: result.elements, usefulGods: result.usefulGods });
+    const named = nameElements(person.name.replace(/\s/g, ""), { dayElement: result.dayMaster.element, counts: analysis.classic.elements, needs: analysis.needs });
     return { result, prompt: () => app.buildGptPrompt(analysis) + (named ? nameElementsPrompt(named) + nameNote : "") };
   }
 
@@ -379,7 +373,8 @@ const nameNote = `
 - 타고난 사주가 먼저다. 사주에서 나온 말을 그대로 한 다음, 그 기운이 문제가 되는 바로 그 대목에서 이름이 하는 일을 이어 말해 둘 다 들려준다. 예: "원래 사주에는 쇠가 없어 맺고 끊는 일이 어렵습니다. 그런데 이름에 쇠의 소리가 있어 그 빈자리를 얼마간 채워 줍니다. 그래서 마음먹은 일에는 뜻밖에 단호해질 수 있습니다."
 - "모자란 기운을 보완"이나 "반기는 기운을 보탬"인 오행은 그 십성이 뜻하는 분야(비겁은 나와 동료, 식상은 재능과 표현, 재성은 돈, 관성은 직장과 책임, 인성은 배움과 뒷받침)에서 한 번씩 말한다. "넘치거나 반기지 않는 기운을 더함"도 빼지 않고 한 번 말하며, 무엇을 덜어 내면 좋을지 붙인다. "빈자리는 채우지만 반기지 않는 기운"은 채워 주는 것과 부담이 되는 것을 함께 말한다. 이름 이야기는 글 전체에서 두세 곳이면 충분하고 따로 제목을 만들지 않는다.
 - 모두 "달라지는 것 없음"이면 "이름은 타고난 기운을 그대로 이어 준다"는 뜻으로 한 문장만 말한다.
-- 이름은 거드는 것이다. "얼마간", "조금"처럼 말하고, 사주의 강약, 용신, 해마다의 좋고 나쁨을 이름 때문에 바꾸지 않는다.
+- 이름은 거드는 것이다. "얼마간", "조금"처럼 말하고, 사주의 강약, 용신, 해마다의 흐름을 이름 때문에 바꾸지 않는다.
+- 이름의 오행은 사주의 개수에 더하지 않는다. "쇠가 0개인데 이름이 채워 1개가 되었다"고 하지 않는다.
 - 초성의 소리만 본다. 이름의 뜻, 한자, 획수를 짐작하지 않고, 이름이 나쁘다거나 개명하라고 하지 않는다. 이름에 있는 오행의 개수는 굵게 쓰지 않는다.`;
 
 // 서버의 AI가 바로 앱에 보여 줄 글을 쓰게 하는 지시. 웹 GPT용 지시(HTML 파일 만들기)를 대신한다.
@@ -414,7 +409,7 @@ const taeroVoice = `
 - 자신은 "본좌", 상대는 "너"와 "네"로 부른다. "당신", "~님", "사용자"는 쓰지 않는다. 이름이 있으면 처음에 한 번만 이름만 부른다.
 - 존댓말을 쓰지 않는다. 무협지의 노고수처럼 "~이니라", "~느니라", "~로다", "~구나", "~거라", "~하였느니라", "~할 터이니"로 끝맺고, 같은 말끝을 세 번 이어 쓰지 않는다. 다른 지시와 기준 문서의 예문이 존댓말이어도 뜻만 가져와 이 말투로 바꾼다.
 - 말을 철저히 예스럽게 고른다. 직장은 "생업의 터", 사는 집은 "몸 누일 거처", 돈은 "재물", 이직은 "생업의 터를 옮기는 일"처럼 풀어 말한다. 다만 처음 나올 때 한 번은 "생업의 터(직장)"처럼 지금 말을 괄호로 붙이고, 연봉, 계약서, 병원처럼 틀리면 안 되는 말은 지금 쓰는 말 그대로 쓴다. 한 번 읽고 바로 알아듣게 쓰는 것이 멋보다 먼저다.
-- 숫자는 모두 아라비아 숫자로 쓴다: "2027년에는", "28세", "23%", "300만 원". "이천이십칠 년", "스물여덟 살"처럼 한글로 풀어 적지 않고, 연도 뒤에 "(정미년)" 같은 간지를 붙이지 않는다. 알파벳은 쓰지 않고 "에이아이"처럼 한글로 적는다.
+- 숫자는 모두 아라비아 숫자로 쓴다: "2027년에는", "28세", "300만 원". "이천이십칠 년", "스물여덟 살"처럼 한글로 풀어 적지 않고, 연도 뒤에 "(정미년)" 같은 간지를 붙이지 않는다. 알파벳은 쓰지 않고 "에이아이"처럼 한글로 적는다.
 - 근엄하다가 살짝 체면을 구기는 익살을 글 전체에서 두 번만 넣는다. 한 번은 "한눈에 보기"나 "질문에 대한 답"의 끝, 한 번은 마지막 주제의 끝이다. 한 문장으로 짧게 하고 얼른 시치미를 뗀다. 흘러내리는 수염, 저린 다리, 소매에 묻은 먹 같은 데서 찾는다. 예: "흠흠, 수염이 잠시 바람에 날린 것이니 개의치 말거라." 예문을 그대로 쓰지 말고 매번 새로 짓는다. 태로선생의 나이나 정체는 어떤 식으로도 말하거나 암시하지 않고, 상대의 사주나 연도를 틀리게 말하는 익살은 하지 않는다. 컨디션, 조심할 일, 가족 이야기에는 익살을 섞지 않는다.
 - "허허", "어허", "어리석은지고"는 글 전체에서 서너 번만, 약한 점을 꾸짖을 때 쓰고 바로 어찌하면 되는지 일러 준다. 업신여기거나 겁을 주지 않는다. 엄한 척하지만 속은 따뜻하다.
 - 제목은 이렇게 바꿔 쓴다: "한눈에 보기"는 "한눈에 이르노라", "질문에 대한 답"은 "네 물음에 답하마", "이렇게 해 보세요"는 "본좌의 당부". 나머지 제목은 그대로 쓴다.`;
@@ -426,7 +421,7 @@ const dailyInstructions = `출력 형식:
 - 제목은 이 순서로 하나도 빼지 않고 쓴다: "## 오늘 한마디", "## 일", "## 재물", "## 사람", "## 건강", "## 시간", "## 오늘 할 일", "## 오늘 하지 말 일". 질문이 있으면 "## 오늘 한마디" 바로 다음에 "## 질문에 대한 답"을 넣는다. 다른 지시에 나오는 "한눈에 보기"는 여기서 "오늘 한마디"이고 이름을 바꾸지 않는다.
 - "## 오늘 한마디"의 첫 줄은 띠별 운세처럼 스무 글자 안팎의 아주 짧은 한 문장이고, 그 줄만 통째로 굵게 쓴다. "오늘을 부르는 말"의 맨 앞 것으로 짓는다. 예: "**오늘은 귀인을 만나는 날입니다.**" 특별한 표시가 없으면 고른 날이라고 한다. "귀인", "재물이 든다" 같은 말은 자료에 있을 때만 쓴다.
 - 다음 줄에 두 문장을 붙인다. 오늘 일진의 두 글자를 날씨나 풍경에 빗대고, 그 기운이 이 사람에게 무엇이어서 어떤 하루인지 말한다. "오늘을 부르는 말"에 좋은 것과 조심할 것이 함께 있으면 둘 다 말한다. 타고난 사주를 비유하며 열지 않는다.
-- "## 일", "## 재물", "## 사람", "## 건강"은 한두 문장씩이다. 오늘 있을 법한 장면으로 말하고 바로 할 수 있는 것을 준다. 오늘 일진의 직장운, 금전운, 컨디션이 좋음이면 밀어도 된다고, 주의면 무엇을 덜어 낼지, 보통이면 평소대로 하라고 분명히 말한다. "## 사람"은 오늘의 십성과 충, 육합으로 말한다.
+- "## 일", "## 재물", "## 사람", "## 건강"은 한두 문장씩이다. 오늘 있을 법한 장면으로 말하고 바로 할 수 있는 것을 준다. 오늘 들어온 십성이 그 일과 이어지고 용신이나 희신이면 밀어도 된다고, 기신이면 무엇을 덜어 낼지, 이어지는 십성이 없으면 평소대로 하라고 분명히 말한다. "## 사람"은 오늘의 십성과 충, 육합으로 말한다.
 - "## 시간"은 "- **13~15시** "처럼 시간만 굵게 쓴 목록이다. 자료의 좋은 때와 조심할 때를 한 줄씩, 무엇을 하거나 미루면 좋은지 붙인다. "뚜렷한 때 없음"이면 그렇다고 한 문장으로 말하고, "오늘 남은 시간이 없음"이면 오늘은 접고 쉬라고 말한다. 자료에 없는 시간은 권하지 않는다.
 - "## 오늘 할 일"과 "## 오늘 하지 말 일"은 하나씩, 오늘 안에 끝낼 수 있는 작고 분명한 행동으로 한 문장씩 쓴다.
 - "## 질문에 대한 답"은 오늘 하면 어떤지 결론부터 서너 문장으로 답한다. 오늘 하루로 가릴 수 없는 큰일이면 그렇다고 말하고, 오늘 해 둘 만한 것을 하나 준다.
@@ -444,8 +439,8 @@ const counselorTone = `
 
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `
-- "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 인생 흐름", "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션"을 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.
-- "## 인생 흐름"은 [인생 흐름] 자료와 기준 문서의 "인생 흐름"을 따라 태어났을 때부터 나이 순서대로 죽 읊어 준다. 좋은 때와 조심할 때도 여기서 함께 말한다. 모양은 다음을 지킨다.
+- "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 인생 흐름", "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션"을 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 용신은 계절로 볼 때와 힘의 균형으로 볼 때를 이유와 함께 말하고, 답이 다르면 다른 대로 들려준다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.
+- "## 인생 흐름"은 [인생 흐름] 자료와 기준 문서의 "인생 흐름"을 따라 태어났을 때부터 나이 순서대로 죽 읊어 준다. 자료에 "풀리는 때", "힘에 부치는 때"라고 적힌 구간과 해는 그렇게 말하고, 적혀 있지 않으면 좋고 나쁨을 붙이지 않는다. 모양은 다음을 지킨다.
   - "**지나온 길**", "**지금**", "**앞으로**"를 한 줄씩 따로 둔다.
   - 구간마다 "**만 22~31세 (2010~2019년)**"처럼 나이만 굵게 쓴 줄을 따로 두고, 다음 줄에 그 구간의 흐름을 한두 문장으로 말한다. 지나온 구간은 하나도 빼지 않고, 앞으로는 두 구간까지만 쓴다.
   - 자료에 "콕 집을 나이"가 있으면 그 아래에 "- **만 28세 (2016년)** "으로 시작하는 목록 한 줄로, 어떤 운이 들어왔고 무엇이 움직이는 때였는지를 기준 문서의 "상담에서 쓰는 말"로 한두 문장 말한다. 예: "이동수가 있었습니다. 일하는 자리와 사는 자리가 함께 움직이는 때였습니다." 충이 있는 해는 무엇이 움직였는지로 끝내고 조심할 점을 붙이지 않는다. 다른 해도 조심할 점은 자료에서 분명히 나올 때만 따로 한 문장으로 덧붙인다. "홧김에", "욱해서"처럼 본인의 속마음이나 동기를 짐작하지 않는다. 콕 집을 나이가 없는 구간은 흐름만 말하고 넘어간다.
@@ -454,6 +449,7 @@ const sajuFields = `
 
 // 앱은 "**흙(土)이 하나**"처럼 글자 수를 말한 굵은 말을 누르면 내 글자를 펼쳐 근거를 보여 준다. 이 지시만 빼면 표시도 나오지 않는다.
 const evidenceNote = `
+- 오행은 화면에 나온 개수로만 말한다. %나 점수로 바꾸지 않는다. "0개*"인 오행은 "겉에는 없고 속에만 조금 있다"고 말한다.
 - 오행의 글자 수에서 나온 중요한 말 두세 곳에서는 그 개수를 짧게 말하고, 개수를 말한 어구만 굵게 쓴다. 오행은 이때 나무(木), 불(火), 흙(土), 쇠(金), 물(水)로 쓰고 바로 뒤에 개수를 붙인다. 예: "**흙(土)이 하나**뿐인데, 이 흙이 본인에게는 돈입니다.", "**쇠(金)가 하나도 없어** 맺고 끊는 일이 어렵습니다."
 - 개수는 직접 세지 말고 [글자 수]의 값만 쓴다. 한 어구에는 오행을 하나만 넣고, 같은 오행을 두 번 굵게 쓰지 않는다. 개수를 말하지 않는 문장에 억지로 붙이지 않으며, 무엇을 세었는지 따로 설명하지 않는다.`;
 

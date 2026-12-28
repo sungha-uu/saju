@@ -5,29 +5,26 @@ import { sound } from "../naming/rules.js";
 const order = ["목", "화", "토", "금", "수"];
 const groups = ["비겁", "식상", "재성", "관성", "인성"];
 const basis = "unhae";
-// reading.js와 같은 기준: 35% 이상이면 많고 10% 이하이면 적다.
-const many = 35;
-const few = 10;
+// 세 글자부터 많다고 말한다. 화면과 같은 글자 수를 쓰고 비율은 쓰지 않는다.
+const many = 3;
 
-const judge = (element, letters, percent, { yongshin, heeshin, gishin }) => {
-  const state = letters === 0 ? "사주 글자에 없음" : percent <= few ? "사주에 적음" : percent >= many ? "사주에 많음" : "사주에 알맞게 있음";
-  const role = { [yongshin]: "용신", [heeshin]: "희신", [gishin]: "기신" }[element];
-  const lacking = letters === 0 || percent <= few;
-  if (element === gishin || percent >= many) return { state, role, effect: lacking ? "빈자리는 채우지만 반기지 않는 기운" : "넘치거나 반기지 않는 기운을 더함" };
-  if (lacking || role) return { state, role, effect: lacking ? "모자란 기운을 보완" : "반기는 기운을 보탬" };
+const judge = (element, { count, onlyHidden }, { targets, helpful, avoid }) => {
+  const state = count ? `사주에 ${count}개` : onlyHidden ? "사주에 0개*(속에만 있음)" : "사주에 0개";
+  const role = targets.includes(element) ? "용신" : helpful.includes(element) ? "희신" : avoid.includes(element) ? "기신" : "";
+  if (role === "기신" || count >= many) return { state, role, effect: count ? "넘치거나 반기지 않는 기운을 더함" : "빈자리는 채우지만 반기지 않는 기운" };
+  if (!count || role) return { state, role, effect: count ? "반기는 기운을 보탬" : "모자란 기운을 보완" };
   return { state, role, effect: "달라지는 것 없음" };
 };
 
 // 두 글자에서 다섯 글자의 한글 이름만 본다. 별명이나 영문이면 null을 돌려주고, AI는 이름을 풀이에 쓰지 않는다.
-export function nameElements(name, { pillars, dayElement, percent, usefulGods }) {
+export function nameElements(name, { dayElement, counts, needs }) {
   if (!/^[가-힣]{2,5}$/.test(name)) return null;
   const syllables = [...name].map((syllable) => ({ syllable, initial: sound(syllable, basis).initial, element: sound(syllable, basis).initialElement }));
-  const own = pillars.filter((pillar) => pillar.known).flatMap((pillar) => [pillar.stemElement, pillar.branchElement]);
   const effects = order.filter((element) => syllables.some((one) => one.element === element)).map((element) => ({
     element,
     group: groups[(order.indexOf(element) - order.indexOf(dayElement) + 5) % 5],
     from: syllables.filter((one) => one.element === element).map((one) => one.syllable),
-    ...judge(element, own.filter((one) => one === element).length, percent[element], usefulGods),
+    ...judge(element, counts.find((one) => one.element === element), needs),
   }));
   return { syllables, effects };
 }
