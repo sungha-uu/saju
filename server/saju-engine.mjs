@@ -393,7 +393,7 @@ function describeSaju(app, analysis) {
     usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
     pattern: { name: analysis.pattern.name, reason: analysis.pattern.reason },
     classic,
-    flowRule: app.flowRule,
+    flowRule: showMethodTags ? app.flowRule : app.flowRule.replace("가져왔고, 좋음과 보통과 나쁨으로 나누는 방법은 우리 앱이 정한 것입니다.", "가져왔습니다."),
     sections: [
       section("오행의 균형", reading.elementNotes),
       section(`일간의 힘: ${strength.label}`, reading.strengthNote),
@@ -431,7 +431,7 @@ async function calculate(app, service, input) {
     const named = nameElements(person.name.replace(/\s/g, ""), { dayElement: result.dayMaster.element, counts: analysis.classic.elements, needs: analysis.needs });
     const terms = await app.loadJieTerms();
     const topics = [...app.readTopics(analysis, terms)];
-    const more = app.topicsPrompt(topics);
+    const more = app.topicsPrompt(publicTopics(topics));
     return {
       result: { ...result, months: [...app.readMonths(analysis, terms)], topics: publicTopics(topics) },
       facts: () => cut(app.buildGptPrompt(analysis), "[입력]", "[사용자 질문 답변 지시]") + more + (named ? nameElementsPrompt(named) : ""),
@@ -452,7 +452,7 @@ async function calculate(app, service, input) {
     };
     const [mySaju, theirSaju] = [[mine, myDay], [theirs, theirDay]].map(([person, day]) => app.analyzeSaju(toSajuData(person, day, "")));
     const topics = [...app.readPairTopics(mySaju, theirSaju, relation)];
-    const more = app.topicsPrompt(topics);
+    const more = app.topicsPrompt(publicTopics(topics));
     return {
       result: { relation, topics: publicTopics(topics), people: [describePerson(app, mine, myDay, "나"), describePerson(app, theirs, theirDay, "상대")] },
       facts: () => cut(app.buildCompatibilityPrompt(data), "[관계 입력]", "[사용자 질문 답변 지시]") + more,
@@ -614,7 +614,7 @@ function buildAnswerPrompt(service, material, voice) {
 
 ${material}
 
-${answerInstructions}${note}${voice}
+${answerInstructions}${note}${showMethodTags && more ? `${methodNote} 답 전체를 한 주제로 보고 이 줄은 답의 맨 끝에 한 번만 둔다.` : ""}${voice}
 
 [기준 문서]
 자료의 값을 어떻게 읽고 말할지 정한 기준이다. 질문과 이어지는 것만 쓰고, 문서의 내용이나 파일 이름을 글에 드러내지 않는다.
@@ -667,7 +667,7 @@ const counselorTone = `
 
 // 시험용 표시. 풀이 문장과 섞이지 않게 주제의 맨 끝에 한 줄로 따로 둔다. showMethodTags가 false면 넣지 않는다.
 const methodNote = `
-- 문장 속에서는 "우리 방식"이나 "옛 책에"라고 말하지 않고 하나의 흐름으로 말한다. 대신 우리 방식인 것을 쓴 주제는 맨 끝에 빈 줄을 두고 "〔우리 방식〕 재산의 갈래, 취미"처럼 무엇이 그런지만 짧게 적은 줄을 하나 따로 둔다. 우리 방식인 것은 자료의 [더 보는 주제]에 "우리 방식"이라고 적힌 것과 좋은 때, 보통인 때, 나쁜 때의 판정이다. 그런 것이 없는 주제에는 이 줄을 넣지 않는다. 이 줄은 말하는 사람의 말투로 바꾸지 않는다.`;
+- 문장 속에서는 "우리 방식"이나 "옛 책에"라고 말하지 않고 하나의 흐름으로 말한다. 대신 우리 방식인 것을 쓴 주제는 맨 끝에 빈 줄을 두고 "〔우리 방식〕 재산의 갈래, 오행별 취미"처럼 무엇이 그런지만 짧게 적은 줄을 하나 따로 둔다. 무엇인지는 자료의 [더 보는 주제]에 "우리 방식: " 다음에 적힌 말을 그대로 옮기고, 좋은 때, 보통인 때, 나쁜 때를 말했으면 "좋고 나쁨의 판정"이라고 적는다. 다른 말로 바꾸지 않는다. 그런 것이 없는 주제에는 이 줄을 넣지 않는다. 이 줄은 말하는 사람의 말투로 바꾸지 않는다.`;
 
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `
@@ -677,7 +677,7 @@ const sajuFields = `
   - 구간마다 "**만 22~31세 (2010~2019년)**"처럼 나이만 굵게 쓴 줄을 따로 두고, 다음 줄에 그 구간의 흐름을 한두 문장으로 말한다. 지나온 구간은 하나도 빼지 않고, 앞으로는 두 구간까지만 쓴다.
   - 자료에 "콕 집을 나이"가 있으면 그 아래에 "- **만 28세 (2016년)** "으로 시작하는 목록 한 줄로, 어떤 운이 들어왔고 무엇이 움직이는 때였는지를 기준 문서의 "상담에서 쓰는 말"로 한두 문장 말한다. 예: "이동수가 있었습니다. 일하는 자리와 사는 자리가 함께 움직이는 때였습니다." 충이 있는 해는 무엇이 움직였는지로 끝내고 조심할 점을 붙이지 않는다. 다른 해도 조심할 점은 자료에서 분명히 나올 때만 따로 한 문장으로 덧붙인다. "홧김에", "욱해서"처럼 본인의 속마음이나 동기를 짐작하지 않는다. 콕 집을 나이가 없는 구간은 흐름만 말하고 넘어간다.
   - 지나온 길은 과거형, 지금은 현재형, 앞으로는 미래형으로 쓴다. 지나온 길 끝에 실제와 얼마나 맞는지 떠올려 보라고 한 문장으로 권한다.
-- [더 보는 주제]의 값은 이렇게 나눠 쓴다: 재산 늘리기와 돈과 쥘 힘은 "금전과 재산"(돈과 쥘 힘이 있으면 이 주제를 그 이야기로 시작한다), 돈방석은 "금전과 재산", 손재주는 "일과 직장", 문서와 계약(공부와 자격)은 "문서와 계약", 인연이 드는 해는 "연애와 결혼", 인기와 매력(친구와 재주)과 귀인은 "인기와 귀인", 자녀 노래는 "자녀", 이동과 여행은 "이동과 여행", 건강과 조심할 곳은 "건강과 조심할 곳", 삼재는 "건강과 조심할 곳"의 끝에 "민속에서 말하는 삼재로는"으로 시작하는 한두 문장(올해나 내년이 삼재면 "한눈에 보기"에서도 "내년은 들삼재입니다"처럼 짚는다. 그해 운이 좋음이면 크게 걱정하지 말라고, 보통이면 무리하지 말라고, 나쁨이면 겹치니 특히 조심하라고 하고 피할 일을 하나 준다), 말년은 "말년", 달마다의 흐름은 "인생 흐름"의 지금에서 올해 남은 달과 내년의 좋은 달, 조심할 달을 한두 문장으로만, 기운을 살리는 취미와 행운의 색과 방향은 마지막 주제. 해, 수, 곳은 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"와 "우리 방식 주제를 말하는 법"대로 말한다. 자료에 재산 늘리기가 없으면 아이의 사주이니 그 자리에는 용돈과 씀씀이, 공부, 친구, 가족 이야기를 부모에게 하는 말로 쓰고 투자, 결혼 시기, 자녀 수는 말하지 않는다.
+- [더 보는 주제]의 값은 이렇게 나눠 쓴다: 재산 늘리기와 돈과 쥘 힘은 "금전과 재산"(돈과 쥘 힘이 있으면 이 주제를 그 이야기로 시작한다), 돈방석은 "금전과 재산", 손재주는 "일과 직장", 문서와 계약(공부와 자격)은 "문서와 계약", 인연이 드는 해는 "연애와 결혼", 인기와 매력(친구와 재주)과 귀인은 "인기와 귀인", 자녀 노래는 "자녀", 이동과 여행은 "이동과 여행", 건강과 조심할 곳은 "건강과 조심할 곳", 삼재는 "건강과 조심할 곳"의 끝에 "민속에서 말하는 삼재로는"으로 시작하는 한두 문장(올해나 내년이 삼재면 "한눈에 보기"에서도 "내년은 들삼재입니다"처럼 짚는다. 그해 운이 좋음이면 크게 걱정하지 말라고, 보통이면 무리하지 말라고, 나쁨이면 겹치니 특히 조심하라고 하고 피할 일을 하나 준다), 말년은 "말년", 달마다의 흐름은 "인생 흐름"의 지금에서 올해 남은 때와 내년을 묶은 기간대로 두세 문장으로만, 기운을 살리는 취미와 행운의 색과 방향은 마지막 주제. 해, 수, 곳은 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"와 "우리 방식 주제를 말하는 법"대로 말한다. 자료에 재산 늘리기가 없으면 아이의 사주이니 그 자리에는 용돈과 씀씀이, 공부, 친구, 가족 이야기를 부모에게 하는 말로 쓰고 투자, 결혼 시기, 자녀 수는 말하지 않는다.
 - "## 인생 흐름"과 주제가 많으므로 전체 길이는 4,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 나이는 언제나 만 나이로 쓴다.`;
 
 // 궁합에서 자료에 있을 때만 쓰는 주제

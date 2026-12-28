@@ -37,6 +37,17 @@ function readMonths({ dayMaster, pillars, classic }, terms) {
   });
 }
 
+// 판정이 같은 달이 이어지면 한 기간으로 묶는다. 몇 달만 골라 말하다가 나머지가 괜찮은 것처럼 들리지 않게 하려는 것이다.
+function monthRuns(months) {
+  const dateText = (date, year) => `${date.getFullYear() === year ? "" : `${date.getFullYear()}년 `}${date.getMonth() + 1}월 ${date.getDate()}일`;
+  const starts = months.filter(({ flow }, index) => !index || flow.label !== months[index - 1].flow.label);
+  return starts.map(({ from, flow }, index) => {
+    const start = new Date(`${from}T00:00:00`), next = starts[index + 1];
+    const end = next && new Date(new Date(`${next.from}T00:00:00`).getTime() - 86400000);
+    return `${dateText(start)}부터 ${end ? `${dateText(end, start.getFullYear())}까지` : "그해 끝까지"} ${flow.label}`;
+  }).join(", ");
+}
+
 const topicAge = (analysis, year) => year - analysis.calendarDay.solar_year;
 const topicYears = (from, count = 10) => Array.from({ length: count }, (_, index) => ({ year: from + index, ...yearGanji(from + index) }));
 const listYears = (years) => (years.length ? years.map(({ year }) => `${year}년`).join(", ") : "앞으로 10년 안에는 없음");
@@ -230,6 +241,8 @@ function readYearMarks(analysis) {
 
 // 옛 책에서 그대로 나오는 것(전통), 근거에서 출발해 우리가 살을 붙인 것(우리 방식), 민간 풍속(민속)을 가른다. 문장에는 섞지 않고 method로만 준다.
 const topicMethods = { wealth: "우리 방식", grip: "우리 방식", months: "우리 방식", hobby: "우리 방식", hazard: "우리 방식", late: "우리 방식", wedding: "우리 방식", samjae: "민속" };
+// 풀이 끝의 표시에 쓰는 말. 풀이마다 달라지지 않게 자료에 적어 준다.
+const methodParts = { wealth: "재산의 갈래", grip: "쥘 힘이 생기는 때", months: "좋고 나쁨의 판정", late: "좋고 나쁨의 판정", hobby: "오행별 취미", hazard: "조심할 곳", wedding: "해를 고르는 법", move: "안과 밖 가르기" };
 const withMethod = (topic) => ({ method: topicMethods[topic.id] || "전통", ...topic });
 
 // { id, title, method, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
@@ -251,8 +264,8 @@ function readTopics(analysis, terms) {
   const months = readMonths(analysis, terms);
   const grip = isAdult && readGrip(analysis), gifts = readGifts(analysis), outing = readOuting(analysis), hobby = readHobby(analysis);
   const giftLines = [
-    isAdult && gifts.seat && "돈방석: 태어난 날의 지지, 곧 내가 깔고 앉은 자리가 돈을 뜻하는 재성입니다.",
-    gifts.hands && `손재주: 재주와 표현을 뜻하는 식상이 ${countGroup(analysis, "식상")}개로 강합니다.`,
+    isAdult && gifts.seat && "태어난 날의 지지, 곧 내가 깔고 앉은 자리가 돈을 뜻하는 재성입니다.",
+    gifts.hands && `재주와 표현을 뜻하는 식상이 ${countGroup(analysis, "식상")}개로 강합니다.`,
   ].filter(Boolean);
   const outingLead = { 밖: "집 안에만 있기보다 밖으로 다녀야 풀리는 사주입니다.", 안: "한자리에서 힘을 모을 때 풀리는 사주입니다.", "": "" }[outing.side];
   const { targets } = analysis.needs;
@@ -277,7 +290,7 @@ function readTopics(analysis, terms) {
     grip && {
       id: "grip", title: "돈과 쥘 힘", lead: `돈은 타고났지만 혼자 다 쥐기에는 힘이 부칩니다. ${leadYears(grip.roots)}에 쥘 힘이 생깁니다.`,
       lines: [yearLine("돈이 들어오는 해", grip.money), yearLine("힘을 보태 주는 해", grip.helps), yearLine("쥘 힘이 생기는 해", grip.roots), `쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, "돈 글자는 많은데 나를 받치는 힘이 약한 사주(재다신약)라 둘을 나눠 봅니다."],
-      value: `재다신약. 올해부터 12년을 셈. 돈이 들어오는 해: ${listYears(grip.money)}. 힘을 보태 주는 해: ${listYears(grip.helps)}. 쥘 힘이 생기는 해: ${listYears(grip.roots)}. 쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, basis: "『삼명통회』 권6 재다신약. 때를 가르는 방법은 앱의 기준",
+      value: `재다신약. 올해부터 12년을 셈. 돈이 들어오는 해: ${listYears(grip.money)}. 힘을 보태 주는 해: ${listYears(grip.helps)}. 쥘 힘이 생기는 해: ${listYears(grip.roots)}. 쥘 힘이 길게 받쳐 주는 대운: ${gripCycles(grip)}`, basis: "『삼명통회』 권6 재다신약",
     },
     giftLines.length && {
       id: "gift", title: isAdult && gifts.seat ? (gifts.hands ? "돈방석과 손재주" : "돈방석") : "손재주",
@@ -286,7 +299,7 @@ function readTopics(analysis, terms) {
     },
     {
       id: "months", title: "달마다의 흐름", lead: "", lines: [],
-      value: `적힌 날부터 한 달씩. ${months.map(({ year, from, pillar, meets, flow }) => {
+      value: `묶어 보면 ${monthRuns(months)}. 한 달씩 보면 ${months.map(({ year, from, pillar, meets, flow }) => {
         const seats = meets.clashes.filter((seat) => ["월지", "일지"].includes(seat));
         return `${year}년 ${Number(from.slice(5, 7))}월 ${Number(from.slice(8))}일부터 ${pillar} ${flow.label}(${meets.letters.map(({ group }) => group).join("·")}${seats.length ? `, ${seats.join("·")}와 충` : ""})`;
       }).join(", ")}`, basis: "월주, 대운과 세운에 쓰는 판정",
@@ -405,4 +418,4 @@ function readPairTopics(mine, theirs, relation) {
   ].filter(Boolean).map(withMethod);
 }
 
-const topicsPrompt = (topics) => (topics.length ? `\n\n[더 보는 주제] 앞으로 10년의 해는 올해부터 센다\n${topics.map(({ title, value, basis, method }) => `- ${title}: ${value}. (${method}, 근거: ${basis})`).join("\n")}` : "");
+const topicsPrompt = (topics) => (topics.length ? `\n\n[더 보는 주제] 앞으로 10년의 해는 올해부터 센다\n${topics.map(({ id, title, value, basis, method }) => `- ${title}: ${value.replace(/\.$/, "")}. (${method ? `${method}${method === "우리 방식" ? `: ${methodParts[id]}` : ""}, ` : ""}근거: ${basis})`).join("\n")}` : "");
