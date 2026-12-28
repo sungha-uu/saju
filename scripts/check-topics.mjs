@@ -45,6 +45,7 @@ for (let year = 1950; year <= 2005; year += 5) {
       assert.ok(!readYearMarks(analysis)(grip.roots[0].year).some(({ id }) => id === "loss"));
     }
     add("돈과 쥘 힘(재다신약)", grip ? "해당" : "아님");
+    add("먼저 챙길 곳", readBody(analysis).self?.part || "없음");
     add("음식 복", readKitchen(analysis) ? (readKitchen(analysis).earthRole ? "섞는 음식" : "천주만") : "없음");
     add("돈방석", gifts.seat ? "있음" : "없음");
     add("손재주", gifts.hands ? "있음" : "없음");

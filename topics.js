@@ -9,6 +9,10 @@ const literaryBranches = { 갑: "사", 을: "오", 병: "신", 정: "유", 무: 
 // 식신의 녹이 있는 지지. 『신봉통고』: "丙祿在巳，甲人食丙，又見巳字…是謂天廚食神"
 const kitchenBranches = { 갑: "사", 을: "오", 병: "사", 정: "오", 무: "신", 기: "유", 경: "해", 신: "자", 임: "인", 계: "묘" };
 const elementOrgans = { 목: "간·쓸개·눈", 화: "심장·소장·혀", 토: "비장·위·입", 금: "폐·대장·코", 수: "신장·방광·귀" };
+// 일간이 맡은 몸의 자리. 『삼명통회』 권7: "甲頭乙頂丙肩求，丁心戊肋己屬腹，庚是臍輪辛屬股，壬脛癸足一身由". 을은 『연해자평』에는 목(項)이다.
+const stemBodies = { 갑: "머리", 을: "머리 꼭대기와 목", 병: "어깨", 정: "가슴", 무: "옆구리", 기: "배", 경: "배꼽 둘레", 신: "허벅지", 임: "정강이", 계: "발" };
+// 그 오행이 모자랄 때 살필 것. 같은 책의 "木受虧", "火受虧" 대목에서 가벼운 것만 옮겼다.
+const elementSigns = { 목: "어지러움과 눈의 피로", 화: "입과 혀, 피부의 탈", 토: "소화와 붓기", 금: "코와 목, 기침", 수: "아랫배와 소변" };
 const elementHazards = { 목: "나무와 높은 곳", 화: "불과 더위", 토: "산길과 공사장", 금: "칼과 기계, 차", 수: "물가와 빙판" };
 const elementTokens = { 목: "청색, 동쪽, 3과 8", 화: "적색, 남쪽, 2와 7", 토: "황색, 가운데, 5와 10", 금: "백색, 서쪽, 4와 9", 수: "흑색, 북쪽, 1과 6" };
 
@@ -178,13 +182,15 @@ const bestYears = (items, limit) => {
 };
 const meetingText = ({ year, signs, moves }) => `${year}년(${signs.join(", ")}${moves ? ", 배우자 자리와 충이라 함께 움직임" : ""})`;
 
-function readBody({ classic }) {
+function readBody({ dayMaster, classic }) {
   const most = Math.max(...classic.elements.map(({ count }) => count));
   const many = classic.elements.filter(({ count }) => count === most).map(({ element }) => element);
   const none = classic.elements.filter(({ count }) => !count).map(({ element }) => element);
   // 겉에 둘 이상 있는 부담스러운 오행 가운데 가장 많은 것
   const heavy = classic.elements.filter(({ element, count }) => count >= 2 && judgeElement(classic.gods, element).verdict === "부담").sort((a, b) => b.count - a.count)[0];
-  return { many, none, most, hazard: heavy ? heavy.element : "" };
+  // 같은 책은 "先論日干"이라 해 일간을 먼저 본다. 일간의 힘이 약하면 일간이 맡은 자리부터 짚는다.
+  const self = classic.strength.label === "약한 편" ? { part: stemBodies[dayMaster.stem], signs: elementSigns[dayMaster.element] } : null;
+  return { many, none, most, self, hazard: heavy ? heavy.element : "" };
 }
 
 // 화면의 첫 문장에 쓰는 해. 많으면 이른 셋만 적는다.
@@ -375,9 +381,9 @@ function readTopics(analysis, terms) {
       value: children ? `자녀를 뜻하는 ${children.element}의 기운이 태어난 시에서 ${children.stage}. 옛 노래의 수는 ${children.count}. 순서는 ${children.order}` : "태어난 시를 몰라 셀 수 없음", basis: "『자평진전』이 실은 장생목욕가, 『연해자평』 논자식",
     },
     {
-      id: "body", title: "건강", lead: body.none.length ? `${withParticle(body.none.map((element) => elementNature[element]).join(", "), "이", "가")} 겉에 없어 ${organNames(body.none)} 쪽을 조심하세요.` : `${withParticle(body.many.map((element) => elementNature[element]).join(", "), "이", "가")} 가장 많아 ${organNames(body.many)} 쪽을 조심하세요.`,
-      lines: [`가장 많은 오행: ${organs(body.many)}`, `겉에 없는 오행: ${organs(body.none) || "없음"}`, "전통 오행의 짝이며 건강 상태를 판단하는 값이 아닙니다."],
-      value: `가장 많은 오행: ${organs(body.many)}. 겉에 없는 오행: ${organs(body.none) || "없음"}`, basis: "오행의 장부 짝",
+      id: "body", title: "건강", lead: body.self ? `${body.self.part} 쪽을 먼저 챙기세요.` : body.none.length ? `${withParticle(body.none.map((element) => elementNature[element]).join(", "), "이", "가")} 겉에 없어 ${organNames(body.none)} 쪽을 조심하세요.` : `${withParticle(body.many.map((element) => elementNature[element]).join(", "), "이", "가")} 가장 많아 ${organNames(body.many)} 쪽을 조심하세요.`,
+      lines: [body.self && `나를 뜻하는 글자는 ${analysis.dayMaster.stem}(${analysis.dayMaster.element})이고, 맡은 자리는 ${body.self.part}입니다. 타고난 힘이 약해 먼저 챙길 자리로 봅니다. ${body.self.signs}도 살피세요.`, `가장 많은 오행: ${organs(body.many)}`, `겉에 없는 오행: ${organs(body.none) || "없음"}`, "전통 오행의 짝이며 건강 상태를 판단하는 값이 아닙니다."].filter(Boolean),
+      value: `${body.self ? `먼저 챙길 곳: ${body.self.part}(약한 일간 ${analysis.dayMaster.stem}이 맡은 자리), 살필 것: ${body.self.signs}. ` : ""}가장 많은 오행: ${organs(body.many)}. 겉에 없는 오행: ${organs(body.none) || "없음"}`, basis: "『삼명통회』 권7 일간의 몸자리, 오행의 장부 짝",
     },
     {
       id: "hazard", title: "조심할 곳", lead: body.hazard ? `${withParticle(elementHazards[body.hazard], "을", "를")} 조심하세요.` : "",
