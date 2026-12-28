@@ -668,7 +668,7 @@ function flowHtml(analysis, pillar) {
   return `<strong>${label}</strong><br>${reasons.join("<br>")}`;
 }
 
-// 화면의 대운, 세운과 같은 다섯 단계의 말
+// 화면의 대운, 세운과 같은 판정(좋음, 보통, 나쁨)
 function flowText(analysis, pillar) {
   return readFlow(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods).label;
 }
@@ -683,9 +683,10 @@ function verdictPrompt(analysis) {
 
 // 손재수는 겁재가, 구설수는 원국에 관성이 드러난 사람에게 상관이 천간으로 들어올 때(상관견관)만 적는다.
 function cautionText(analysis, pillar) {
-  const { letters: [upper], clashes } = readPeriod(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods);
+  const { letters, clashes } = readPeriod(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods);
   if (clashes.some((seat) => ["월지", "일지"].includes(seat))) return `${flowText(analysis, pillar)}, 조심할 점은 붙이지 않음`;
-  const caution = upper.tenGod === "겁재" ? "손재수" : upper.tenGod === "상관" && countGroup(analysis, "관성") ? "구설수" : flowText(analysis, pillar) === "힘에 부치는 때" ? "무리하지 말 것" : "";
+  const [upper] = letters;
+  const caution = upper.tenGod === "겁재" ? "손재수" : upper.tenGod === "상관" && countGroup(analysis, "관성") ? "구설수" : letters.every(({ value }) => value < 0) ? "무리하지 말 것" : "";
   return `${flowText(analysis, pillar)}, 조심할 점 ${caution || "없음"}`;
 }
 

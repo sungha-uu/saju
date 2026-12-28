@@ -200,16 +200,24 @@ function judgeElement(gods, element) {
   return { value, verdict, whys: views.map(({ value: sign, link, why }) => ({ good: sign > 0, link, why })) };
 }
 
-const flowLabels = { 2: "풀리는 때", 1: "조금 풀리는 때", 0: "반반인 때", "-1": "조금 힘든 때", "-2": "힘에 부치는 때" };
-const flowRule = "들어오는 두 글자를 하나씩 봅니다. 반가우면 한 단계 올리고 부담이면 한 단계 내려, 풀리는 때부터 힘에 부치는 때까지 다섯 단계로 나눕니다. 반갑고 부담스러운 까닭은 계절(조후)과 힘의 균형(억부)이라는 전통 기준에서 가져왔고, 단계로 나누는 방법은 우리 앱이 정한 것입니다.";
+const flowLabels = { 1: "좋음", 0: "보통", "-1": "나쁨" };
+const flowRule = "들어오는 두 글자를 하나씩 봅니다. 반가운 쪽이 많으면 좋음, 부담스러운 쪽이 많으면 나쁨, 서로 비기면 보통입니다. 반갑고 부담스러운 까닭은 계절(조후)과 힘의 균형(억부)이라는 전통 기준에서 가져왔고, 좋음과 보통과 나쁨으로 나누는 방법은 우리 앱이 정한 것입니다.";
 const groupMatters = { 비겁: "나와 형제, 동료의 일", 식상: "재주와 표현, 새로 벌이는 일", 재성: "돈과 살림의 일", 관성: "직장과 책임의 일", 인성: "배움과 문서, 도움받는 일" };
 const seatMatters = { 연지: "집안과 어른의 자리", 월지: "일하는 자리", 일지: "사는 곳과 배우자의 자리", 시지: "자녀와 앞날의 자리" };
 
-// 대운과 세운의 흐름. level은 2에서 -2까지이며 충과 육합은 단계에 넣지 않고 까닭에만 적는다.
+// 왜 그 단계인지 한 문장으로 말한다. 글자마다의 까닭은 그다음 줄에 이어진다.
+function flowSummary(verdicts, label) {
+  const [one, two] = [...verdicts].sort((a, b) => ["반가움", "부담", "엇갈림", "무난"].indexOf(a) - ["반가움", "부담", "엇갈림", "무난"].indexOf(b));
+  const single = { 반가움: "반가운 기운", 부담: "부담스러운 기운", 엇갈림: "반가운 면과 부담스러운 면이 반씩인 기운", 무난: "크게 돕지도 부담되지도 않는 기운" };
+  const why = one === two ? `두 글자가 모두 ${single[one]}이라` : `한 글자는 ${single[one]}, 다른 글자는 ${single[two]}이라`;
+  return `${why}${one === "반가움" && two === "부담" ? " 서로 비겨" : ""} ${label}입니다.`;
+}
+
+// 대운과 세운의 흐름. level은 1, 0, -1이며 충과 육합은 단계에 넣지 않고 까닭에만 적는다.
 function readFlow(pillar, dayMaster, pillars, gods) {
   const { letters, clashes, unions } = readPeriod(pillar, dayMaster, pillars, gods);
-  const level = letters.reduce((sum, { value }) => sum + value, 0);
-  const label = letters.every(({ verdict }) => verdict === "무난") ? "평탄한 때" : flowLabels[level];
+  const level = Math.sign(letters.reduce((sum, { value }) => sum + value, 0));
+  const label = flowLabels[level];
   const reasonOf = (chars, { element, group, verdict, whys }) => {
     const head = { 반가움: "반가운", 부담: "부담스러운", 엇갈림: "반가운 면과 부담스러운 면이 함께 있는", 무난: "크게 돕지도 부담되지도 않는" }[verdict];
     const [one, two] = [...whys].sort((a, b) => b.good - a.good);
@@ -226,6 +234,7 @@ function readFlow(pillar, dayMaster, pillars, gods) {
     level,
     label,
     reasons: [
+      flowSummary(letters.map(({ verdict }) => verdict), label),
       ...letterReasons,
       clashes.length && `${seatList(clashes)}와 부딪혀(충) 그 자리가 움직이기 쉽습니다. 움직인다는 뜻이지 나쁘다는 뜻은 아닙니다.`,
       unions.length && `${seatList(unions)}와 어울려(육합) 그 자리의 사람과 일이 잘 붙습니다.`,
