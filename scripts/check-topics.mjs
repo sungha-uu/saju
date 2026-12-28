@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
 const chart = (stem, yinyang, element, hourStem, hourBranch, gender = "남성") => ({ dayMaster: { stem, yinyang, element }, pillars: { hour: { stem: hourStem, branch: hourBranch } }, input: { gender } });
@@ -32,7 +32,14 @@ for (let year = 1950; year <= 2005; year += 5) {
     charts.push(analysis);
     const topics = readTopics(analysis, terms);
     for (const { id, lead, lines } of topics) assert.ok(typeof lead === "string" && Array.isArray(lines) && (!lead || /[.]$/.test(lead)), id);
-    assert.equal(topics.length, 12);
+    assert.equal(topics.length, 13);
+    const marksOf = readYearMarks(analysis);
+    for (const { year, name } of readSamjae(analysis).years) assert.ok(marksOf(year).some((mark) => mark.label === name));
+    for (let offset = 0; offset < 10; offset += 1) {
+      const marks = marksOf(new Date().getFullYear() + offset);
+      assert.ok(marks.every(({ tone }) => ["good", "care", "change"].includes(tone)));
+      add("한 해의 표시 수", marks.length);
+    }
     assert.doesNotMatch(JSON.stringify(topics), /undefined|NaN|null|\[object/);
     const wealth = readWealth(analysis), children = readChildren(analysis), stars = readStars(analysis);
     add("돈의 모양", wealth.shape);
@@ -65,6 +72,14 @@ assert.ok(months.length >= 12 && months.filter(({ isNow }) => isNow).length === 
 
 // 아이에게는 재산, 인연, 자녀를 말하지 않는다.
 const thisYear = new Date().getFullYear();
+// 삼재는 띠마다 세 해이고, 지지가 바뀌어도 잇따른다.
+const samjaeYears = { 자: "인묘진", 축: "해자축", 인: "신유술", 묘: "사오미", 진: "인묘진", 사: "해자축", 오: "신유술", 미: "사오미", 신: "인묘진", 유: "해자축", 술: "신유술", 해: "사오미" };
+for (const chart of charts) {
+  const { years, isNow } = readSamjae(chart);
+  assert.equal(years.map(({ year }) => "자축인묘진사오미신유술해"[(((year - 2020) % 12) + 12) % 12]).join(""), samjaeYears[chart.pillars.year.branch]);
+  assert.ok(years[2].year >= thisYear && years[0].year <= thisYear + 9 && isNow === (years[0].year <= thisYear));
+}
+
 const child = await run({ service: "saju", input: { person: { name: "가나", birthDate: `${thisYear - 8}-05-15`, birthTime: "14:30", gender: "여성" } } });
 assert.deepEqual(child.result.topics.map(({ id }) => id).filter((id) => ["wealth", "meeting", "children"].includes(id)), []);
 console.log(`주제 점검 통과: 사주 ${charts.length}개`);

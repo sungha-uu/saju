@@ -61,7 +61,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },
@@ -355,6 +355,7 @@ function describeSaju(app, analysis) {
   const { classic } = analysis;
   const meet = (pillar) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods);
   const flow = (pillar) => app.readFlow(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods);
+  const marksOf = app.readYearMarks(analysis);
   return {
     name: analysis.input.name,
     metaphor: reading.metaphor,
@@ -382,7 +383,7 @@ function describeSaju(app, analysis) {
     timing: Object.entries(reading.timing).map(([name, range]) => ({ name, good: app.timingLine(range.good), bad: app.timingLine(range.bad) })),
     changeYears: reading.changeYears,
     daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, meets: meet(pillar), flow: flow(pillar), levels: luck.levels, text: withHanja(luck.text) })) },
-    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, meets: meet(pillar), flow: flow(pillar), levels: luck.levels, text: withHanja(luck.text) })),
+    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, meets: meet(pillar), flow: flow(pillar), marks: [...marksOf(year)], levels: luck.levels, text: withHanja(luck.text) })),
     lunarText: `음력 ${calendarDay.lunar_year}년 ${app.lunarMonthText(calendarDay)}월 ${calendarDay.lunar_day}일`,
     termNote: analysis.solarTermNote,
   };
@@ -502,7 +503,7 @@ ${docs}
 // 결과 아래에서 받은 질문에 답할 때 쓴다. 사람이 읽는 기준은 docs/question-rules.md에 있다.
 const answerInstructions = `답하는 법:
 - 휴대폰 앱 화면에 그대로 보여 줄 한국어 글이다. 첫 줄은 "## 답"만 쓰고 다음 줄부터 바로 답한다. 다른 제목, 인사말, 표, 코드블록, HTML은 쓰지 않는다. 마크다운은 "- " 목록과 **굵게**만 쓴다.
-- **[질문]에만 답한다.** 첫 문장이 결론이고, 그다음에 까닭을 자료의 값으로 말한다. 묻지 않은 것을 차례로 풀이하지 않는다. 300~600자로 쓰고, 여럿을 비교하거나 자세히 말해 달라고 하면 1,000자까지 쓴다.
+- **[질문]에만 답한다.** 첫 문장이 결론이다. 좋은지 나쁜지, 해도 되는지 미룰지를 애매하지 않게 말하고, 그다음에 까닭을 자료의 값으로 말한다. 묻지 않은 것을 차례로 풀이하지 않는다. 300~600자로 쓰고, 여럿을 비교하거나 자세히 말해 달라고 하면 1,000자까지 쓴다.
 - 오행, 용신, 판정, 획수, 점수는 자료에 적힌 값만 쓴다. 새로 셈하거나 고치지 않고, 자료에 없는 값을 지어내지 않는다. 자료로 알 수 없는 것은 알 수 없다고 말하고, 대신 자료로 말할 수 있는 것을 하나 준다.
 - 하나를 골라 달라고 하면 하나를 고르고 까닭을 말한다. 차이가 뚜렷하지 않으면 그렇다고 말한다.
 - 듣기 좋은 말만 하지 않는다. 불리한 값도 질문과 이어지면 말한다. 겁을 주지는 않는다.
@@ -637,7 +638,8 @@ const dailyInstructions = `출력 형식:
 const counselorTone = `
 - 사주를 보러 온 사람 앞에 앉아 말하듯 쓴다. "한눈에 보기"는 타고난 모습을 자연에 빗댄 한마디로 연다. 태어난 날의 만세력이 없으면 비유 없이 바로 핵심을 말한다.
 - 성격과 관계는 용어 설명보다 생활 속 장면으로 말하고, 하지 말아야 할 것을 짧고 분명하게 당부한다.
-- 자료에 근거가 있는 말만 하되, "참고용", "가능성", "~일 수도 있습니다" 같은 말을 문장마다 붙이지 않는다. 병, 합격, 투자 결과, 임신, 이혼은 예언하지 않는다.`;
+- 자료에 근거가 있는 말만 하되, "참고용", "가능성", "~일 수도 있습니다" 같은 말을 붙이지 않는다. 병, 합격, 투자 결과, 임신, 이혼은 예언하지 않는다.
+- **애매하게 말하지 않는다.** 해, 달, 돈, 문서, 사람을 말할 때마다 좋은지, 보통인지, 나빠서 조심할 때인지를 첫 문장에서 말하고, 왜 그런지, 무엇을 하면 되는지를 붙인다. "살펴볼 때", "눈여겨볼 해", "신경 쓰면 좋습니다"처럼 어느 쪽인지 모를 말로 끝내지 않는다. 좋은 것과 나쁜 것이 함께 있으면 무엇이 좋고 무엇이 나쁜지 나눠 말한다.`;
 
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `
@@ -647,7 +649,7 @@ const sajuFields = `
   - 구간마다 "**만 22~31세 (2010~2019년)**"처럼 나이만 굵게 쓴 줄을 따로 두고, 다음 줄에 그 구간의 흐름을 한두 문장으로 말한다. 지나온 구간은 하나도 빼지 않고, 앞으로는 두 구간까지만 쓴다.
   - 자료에 "콕 집을 나이"가 있으면 그 아래에 "- **만 28세 (2016년)** "으로 시작하는 목록 한 줄로, 어떤 운이 들어왔고 무엇이 움직이는 때였는지를 기준 문서의 "상담에서 쓰는 말"로 한두 문장 말한다. 예: "이동수가 있었습니다. 일하는 자리와 사는 자리가 함께 움직이는 때였습니다." 충이 있는 해는 무엇이 움직였는지로 끝내고 조심할 점을 붙이지 않는다. 다른 해도 조심할 점은 자료에서 분명히 나올 때만 따로 한 문장으로 덧붙인다. "홧김에", "욱해서"처럼 본인의 속마음이나 동기를 짐작하지 않는다. 콕 집을 나이가 없는 구간은 흐름만 말하고 넘어간다.
   - 지나온 길은 과거형, 지금은 현재형, 앞으로는 미래형으로 쓴다. 지나온 길 끝에 실제와 얼마나 맞는지 떠올려 보라고 한 문장으로 권한다.
-- [더 보는 주제]의 값은 이렇게 나눠 쓴다: 재산 늘리기는 "금전과 재산", 문서와 계약(공부와 자격)은 "문서와 계약", 인연이 드는 해는 "연애와 결혼", 인기와 매력(친구와 재주)과 귀인은 "인기와 귀인", 자녀 노래는 "자녀", 이동과 여행은 "이동과 여행", 건강과 조심할 곳은 "건강과 조심할 곳", 말년은 "말년", 달마다의 흐름은 "인생 흐름"의 지금에서 올해 남은 달과 내년의 좋은 달, 조심할 달을 한두 문장으로만, 행운의 색과 방향은 마지막 주제. 해, 수, 곳은 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"대로 말한다. 자료에 재산 늘리기가 없으면 아이의 사주이니 그 자리에는 용돈과 씀씀이, 공부, 친구, 가족 이야기를 부모에게 하는 말로 쓰고 투자, 결혼 시기, 자녀 수는 말하지 않는다.
+- [더 보는 주제]의 값은 이렇게 나눠 쓴다: 재산 늘리기는 "금전과 재산", 문서와 계약(공부와 자격)은 "문서와 계약", 인연이 드는 해는 "연애와 결혼", 인기와 매력(친구와 재주)과 귀인은 "인기와 귀인", 자녀 노래는 "자녀", 이동과 여행은 "이동과 여행", 건강과 조심할 곳은 "건강과 조심할 곳", 삼재는 "건강과 조심할 곳"의 끝에 "민속에서 말하는 삼재로는"으로 시작하는 한두 문장(올해나 내년이 삼재면 "한눈에 보기"에서도 "내년은 들삼재입니다"처럼 짚는다. 그해 운이 좋음이면 크게 걱정하지 말라고, 보통이면 무리하지 말라고, 나쁨이면 겹치니 특히 조심하라고 하고 피할 일을 하나 준다), 말년은 "말년", 달마다의 흐름은 "인생 흐름"의 지금에서 올해 남은 달과 내년의 좋은 달, 조심할 달을 한두 문장으로만, 행운의 색과 방향은 마지막 주제. 해, 수, 곳은 적힌 값만 쓰고, 기준 문서의 "더 보는 주제"대로 말한다. 자료에 재산 늘리기가 없으면 아이의 사주이니 그 자리에는 용돈과 씀씀이, 공부, 친구, 가족 이야기를 부모에게 하는 말로 쓰고 투자, 결혼 시기, 자녀 수는 말하지 않는다.
 - "## 인생 흐름"과 주제가 많으므로 전체 길이는 4,500자 안팎으로 하고, 다른 분야에서 같은 해를 되풀이해 설명하지 않는다. 나이는 언제나 만 나이로 쓴다.`;
 
 // 궁합에서 자료에 있을 때만 쓰는 주제
