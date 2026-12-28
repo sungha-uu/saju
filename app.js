@@ -599,7 +599,7 @@ function renderDaewoonSection(analysis) {
       <p class="section-lead">${analysis.daewoon.note}</p>
       <div class="timeline-list">
         ${analysis.daewoon.cycles
-          .map((cycle) => `<div class="timeline-item"><span>${cycle.ageText}</span><div><b>${cycle.pillar}${cycle.isCurrent ? " · 지금" : ""}</b><p>${periodText(analysis, cycle.pillar)}</p></div></div>`)
+          .map((cycle) => `<div class="timeline-item"><span>${cycle.ageText}</span><div><b>${cycle.pillar}${cycle.isCurrent ? " · 지금" : ""}</b><p>${flowHtml(analysis, cycle.pillar)}</p></div></div>`)
           .join("")}
       </div>
     </div>
@@ -612,7 +612,7 @@ function renderSewoonSection(analysis) {
       <h4>한 해 운(세운)</h4>
       <div class="timeline-list">
         ${analysis.sewoon
-          .map((year) => `<div class="timeline-item"><span>${year.year}년</span><div><b>${year.pillar} · ${year.age}세</b><p>${periodText(analysis, year.pillar)}</p></div></div>`)
+          .map((year) => `<div class="timeline-item"><span>${year.year}년</span><div><b>${year.pillar} · ${year.age}세</b><p>${flowHtml(analysis, year.pillar)}</p></div></div>`)
           .join("")}
       </div>
     </div>
@@ -641,12 +641,12 @@ function godsText({ climate, balance }) {
   ].join(" ");
 }
 
-// 들어오는 기둥이 이 사람에게 무엇인지. 좋고 나쁨은 매기지 않고 십성, 용신인지, 충과 육합만 적는다.
+// 들어오는 기둥이 이 사람에게 무엇인지. 십성, 반가운지 부담인지, 충과 육합을 적는다.
 function periodText(analysis, pillar) {
-  const { dayMaster, pillars, classic, needs } = analysis;
+  const { dayMaster, pillars, classic } = analysis;
   const { letters, clashes, unions } = readPeriod(typeof pillar === "string" ? parsePillar(pillar) : pillar, dayMaster, pillars, classic.gods);
   return [
-    ...letters.map(({ place, element, tenGod, group }) => `${place} ${tenGod}(${group}, ${element}${roleOfElement(needs, element) && ` ${roleOfElement(needs, element)}`})`),
+    ...letters.map(({ place, element, tenGod, group, verdict }) => `${place} ${tenGod}(${group}, ${element} ${verdict})`),
     clashes.length && `${clashes.join(", ")}와 충`,
     unions.length && `${unions.join(", ")}와 육합`,
   ].filter(Boolean).join(", ");
@@ -663,10 +663,22 @@ ${readingGroupOrder.map((group) => `${group} ${countGroup(analysis, group)}개($
 지지 중심 글자의 십성: ${seats.map((seat) => `${labels[seat]}지 ${mainTenGod(analysis, seat)}`).join(", ")}`;
 }
 
-// 들어온 두 글자가 모두 용신이나 희신이면 풀리는 때, 모두 기신이면 힘에 부치는 때로 말한다. 갈리면 좋고 나쁨을 말하지 않는다.
+function flowHtml(analysis, pillar) {
+  const { label, reasons } = readFlow(parsePillar(pillar), analysis.dayMaster, analysis.pillars, analysis.classic.gods);
+  return `<strong>${label}</strong><br>${reasons.join("<br>")}`;
+}
+
+// 화면의 대운, 세운과 같은 다섯 단계의 말
 function flowText(analysis, pillar) {
-  const roles = readPeriod(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods).letters.map(({ element }) => roleOfElement(analysis.needs, element));
-  return roles.every((role) => ["용신", "희신"].includes(role)) ? "풀리는 때" : roles.every((role) => role === "기신") ? "힘에 부치는 때" : "좋고 나쁨을 붙이지 않는 때";
+  return readFlow(pillar, analysis.dayMaster, analysis.pillars, analysis.classic.gods).label;
+}
+
+// 오행마다 왜 반갑거나 부담인지. 대운, 세운, 오늘의 글자에 적힌 판정의 까닭이다.
+function verdictPrompt(analysis) {
+  return elementOrder.map((element) => {
+    const { verdict, whys } = judgeElement(analysis.classic.gods, element);
+    return `${element}: ${verdict}${whys.length ? ` (${whys.map(({ why }) => why).join(" / ")})` : ""}`;
+  }).join("\n");
 }
 
 // 손재수는 겁재가, 구설수는 원국에 관성이 드러난 사람에게 상관이 천간으로 들어올 때(상관견관)만 적는다.
@@ -769,9 +781,10 @@ function personDataPrompt(person) {
 일간: ${analysis.dayMaster.stem}(${analysis.dayMaster.element}, ${analysis.dayMaster.yinyang}), 일간의 힘 ${classic.strength.label}. ${strengthText(analysis)}
 ${letterCountPrompt(analysis)}
 용신: ${godsText(classic.gods)}
+들어오는 오행의 판정: ${verdictPrompt(analysis).replaceAll("\n", ", ")}
 ${tenGodSummaryPrompt(analysis)}
-대운: ${daewoon.cycles.map((cycle) => `${cycle.ageText}${cycle.isCurrent ? "(현재)" : ""} ${cycle.pillar} ${periodText(analysis, cycle.pillar)}`).join(" / ")}
-세운: ${sewoon.slice(0, 5).map((year) => `${year.year}년 ${year.pillar} ${periodText(analysis, year.pillar)}`).join(" / ")}`;
+대운: ${daewoon.cycles.map((cycle) => `${cycle.ageText}${cycle.isCurrent ? "(현재)" : ""} ${cycle.pillar} ${periodText(analysis, cycle.pillar)}, ${flowText(analysis, parsePillar(cycle.pillar))}`).join(" / ")}
+세운: ${sewoon.slice(0, 5).map((year) => `${year.year}년 ${year.pillar} ${periodText(analysis, year.pillar)}, ${flowText(analysis, parsePillar(year.pillar))}`).join(" / ")}`;
 }
 
 function buildGptPrompt(analysis) {
@@ -822,6 +835,8 @@ ${buildReadingPrompt(analysis)}
 [일간의 힘과 용신]
 일간의 힘: ${analysis.classic.strength.label}. ${strengthText(analysis)}
 용신: ${godsText(analysis.classic.gods)}
+들어오는 오행의 판정:
+${verdictPrompt(analysis)}
 격국 후보: ${analysis.pattern.name} - ${analysis.pattern.reason}
 
 [대운]
@@ -1313,7 +1328,7 @@ const elementNumbers = { 수: [1, 6], 화: [2, 7], 목: [3, 8], 금: [4, 9], 토
 // 오늘 하루를 띠별 운세처럼 한마디로 부르는 말. 일진과 사주의 계산에서 나온 것만 쓰고, 앞에 있을수록 먼저 말한다.
 function todaySigns(day, stem, hasOfficial) {
   const [upper] = day.letters;
-  const welcome = (group) => day.letters.some((letter) => letter.group === group && ["용신", "희신"].includes(letter.role));
+  const welcome = (group) => day.letters.some((letter) => letter.group === group && letter.value > 0);
   const near = (seats) => seats.filter((seat) => seat === "월지" || seat === "일지");
   return [
     nobleBranches[stem].includes(day.branch) && { name: "귀인을 만나는 날", good: true, reason: `일간 ${stem}에게 오늘의 지지 ${withParticle(day.branch, "이", "가")} 천을귀인입니다. 전통에서 도와주는 사람이 나타난다고 보는 글자입니다.` },
@@ -1326,7 +1341,7 @@ function todaySigns(day, stem, hasOfficial) {
     upper.tenGod === "겁재" && { name: "지갑을 닫을 날", good: false, reason: "오늘 천간이 겁재입니다. 전통에서 사람 때문에 돈이 나간다고 보는 기운입니다." },
     upper.tenGod === "상관" && hasOfficial && { name: "말을 아낄 날", good: false, reason: "오늘 천간이 상관이고 사주에 관성이 있습니다(상관견관). 전통에서 말이 어긋나기 쉽다고 보는 기운입니다." },
     near(day.clashes).length > 0 && { name: "일정이 흔들리는 날", good: false, reason: `오늘의 지지 ${withParticle(day.branch, "이", "가")} ${near(day.clashes).join(", ")}와 충으로 부딪힙니다.` },
-    day.letters.every(({ role }) => role === "기신") && { name: "무리하지 말 날", good: false, reason: "오늘의 두 글자가 모두 용신을 이기는 기신입니다." },
+    day.letters.every(({ value }) => value < 0) && { name: "무리하지 말 날", good: false, reason: "오늘의 두 글자가 모두 이 사주에 부담스러운 기운입니다." },
   ].filter(Boolean);
 }
 
@@ -1351,18 +1366,18 @@ function analyzeToday(analysis, todayDay, now) {
   });
   // 깨어 움직이는 7시부터 23시 사이에서, 아직 지나지 않은 때만 권하거나 말린다.
   const awake = hours.filter(({ from, isPast }) => from >= 7 && !isPast);
-  // 좋은 때: 두 글자가 모두 용신이나 희신이고 월지·일지와 충이 없다. 조심할 때: 월지·일지와 충이거나 두 글자가 모두 기신이다.
+  // 좋은 때: 두 글자가 모두 반갑고 월지·일지와 충이 없다. 조심할 때: 월지·일지와 충이거나 두 글자가 모두 부담이다.
   const near = ({ clashes }) => clashes.some((seat) => seat === "월지" || seat === "일지");
   const count = (hour, role) => hour.letters.filter((letter) => letter.role === role).length;
-  const good = awake.filter((hour) => !near(hour) && count(hour, "용신") + count(hour, "희신") === 2);
-  const bad = awake.filter((hour) => near(hour) || count(hour, "기신") === 2);
+  const good = awake.filter((hour) => !near(hour) && hour.letters.every(({ value }) => value > 0));
+  const bad = awake.filter((hour) => near(hour) || hour.letters.every(({ value }) => value < 0));
   const first = (list) => list.slice(0, 2).sort((a, b) => a.from - b.from);
   return { pillars: today, signs: todaySigns(today[0], dayMaster.stem, countGroup(analysis, "관성") > 0), lucky: luckyNumbers(today[0], needs), hours, good: first(good.sort((a, b) => count(b, "용신") - count(a, "용신"))), bad: first(bad), hasTimeLeft: awake.length > 0 };
 }
 
 function todayPrompt(today, now) {
   const names = { 일진: "오늘", 월주: "이번 달", 연주: "올해" };
-  const letterText = ({ element, tenGod, group, role }) => `${element}, ${tenGod}(${group})${role ? `, ${role}` : ""}`;
+  const letterText = ({ element, tenGod, group, verdict }) => `${element}, ${tenGod}(${group}), ${verdict}`;
   const meetText = ({ clashes, unions }) => [clashes.length && `${clashes.join(", ")}와 충`, unions.length && `${unions.join(", ")}와 육합`].filter(Boolean).join(", ") || "원국과 충도 육합도 없음";
   const slot = ({ from, to, stem, branch, letters }) => `${from}~${to}시(${stem}${branch}, 천간 ${letters[0].group}, 지지 ${letters[1].group})`;
   const slots = (list) => list.map(slot).join(", ") || "뚜렷한 때 없음";
@@ -1416,6 +1431,7 @@ ${buildReportOutputInstructions("오늘의 운세 리포트")}
 사주: 연주 ${pillarText(pillars.year)}, 월주 ${pillarText(pillars.month)}, 일주 ${pillarText(pillars.day)}, 시주 ${pillarText(pillars.hour)}
 일간: ${dayMaster.stem}(${dayMaster.element}, ${dayMaster.yinyang}), 일간의 힘 ${analysis.classic.strength.label}
 용신 ${needs.targets.join(", ")}, 희신 ${needs.helpful.join(", ") || "없음"}, 기신 ${needs.avoid.join(", ") || "없음"}
+들어오는 오행의 판정: ${verdictPrompt(analysis).replaceAll("\n", ", ")}
 
 ${data.todayCalendarDay ? todayPrompt(analyzeToday(analysis, data.todayCalendarDay, now), now) : "[오늘의 기운] 오늘의 일진을 찾지 못함"}
 

@@ -133,7 +133,12 @@ function readClassic(dayMaster, pillars) {
     strength,
     gods: {
       climate: { basis: "계절(조후)", book: "궁통보감", first: withElement(first), next: [...next].map(withElement), quote },
-      balance: { basis: "힘의 균형(억부)", choices: readBalanceGods(dayMaster, elements, strength) },
+      balance: {
+        basis: "힘의 균형(억부)",
+        strength: strength.label,
+        helpers: ["비겁", "인성"].map((group) => elementOfGroup(dayMaster.element, group)),
+        choices: readBalanceGods(dayMaster, elements, strength),
+      },
     },
   };
 }
@@ -147,13 +152,13 @@ function godBases(gods, element) {
   ].filter(Boolean);
 }
 
-// 대운, 세운, 일진처럼 밖에서 들어오는 기둥이 원국에 무엇인지. 좋고 나쁨은 매기지 않고 들어온 십성과 충, 육합만 적는다.
+// 대운, 세운, 일진처럼 밖에서 들어오는 기둥이 원국에 무엇인지. 들어온 십성, 반갑고 부담스러운 까닭, 충과 육합을 적는다.
 function readPeriod(pillar, dayMaster, pillars, gods) {
   const seats = { year: "연지", month: "월지", day: "일지", hour: "시지" };
   const seatsWith = (map) => Object.keys(seats).filter((seat) => pillars[seat] && map[pillars[seat].branch] === pillar.branch).map((seat) => seats[seat]);
   const letters = [["천간", stemInfo(pillar.stem)], ["지지", stemInfo(branchInfo(pillar.branch).hidden[0])]].map(([place, stem]) => {
     const tenGod = getTenGod(dayMaster, stem);
-    return { place, element: stem.element, tenGod, group: readingTenGodGroups[tenGod], bases: godBases(gods, stem.element) };
+    return { place, element: stem.element, tenGod, group: readingTenGodGroups[tenGod], bases: godBases(gods, stem.element), ...judgeElement(gods, stem.element) };
   });
   return { letters, clashes: seatsWith(branchClashes), unions: seatsWith(readingCombinations) };
 }
@@ -161,14 +166,79 @@ function readPeriod(pillar, dayMaster, pillars, gods) {
 const feedsElement = { 목: "화", 화: "토", 토: "금", 금: "수", 수: "목" };
 const controlsElement = { 목: "토", 토: "수", 수: "화", 화: "금", 금: "목" };
 
+const elementNature = { 목: "나무", 화: "불", 토: "흙", 금: "쇠", 수: "물" };
+
+// 까닭은 [이어 말할 때의 줄기, 끝맺는 말]로 적는다. 예: "불을 누르" + "고", "불을 누릅니다"
+const view = (value, lead, [stem, end]) => ({ value, link: `${lead} ${stem}`, why: `${lead} ${end}` });
+const noView = { value: 0 };
+
+// 계절 기준(조후): 책이 꼽은 글자와 그것을 낳는 오행은 반갑고, 그것을 이기는 오행(기신)과 기신을 낳는 오행(구신)은 부담이다.
+function judgeByClimate({ climate }, element) {
+  const { element: first } = climate.first;
+  const needed = `계절에 필요한 ${withParticle(elementNature[first], "을", "를")}`;
+  if (element === first) return view(1, "태어난 계절에 가장", ["필요하", "필요합니다"]);
+  if (climate.next.some((item) => item.element === element)) return view(1, "태어난 계절에 그다음으로", ["필요하", "필요합니다"]);
+  if (feedsElement[element] === first) return view(1, needed, ["살려 주", "살려 줍니다"]);
+  if (controlsElement[element] === first) return view(-1, needed, ["누르", "누릅니다"]);
+  if (controlsElement[feedsElement[element]] === first) return view(-1, `${needed} 누르는 쪽을`, ["키우", "키웁니다"]);
+  return noView;
+}
+
+// 힘의 균형 기준(억부): 약하면 돕는 비겁과 인성이, 강하면 덜어 내는 식상과 재성과 관성이 반갑다. 강약이 갈리면 판단하지 않는다.
+function judgeByBalance({ balance }, element) {
+  const helps = balance.helpers.includes(element);
+  if (balance.strength === "강한 편") return helps ? view(-1, "이미 넉넉한 힘을 더", ["보태", "보탭니다"]) : view(1, "넉넉한 힘을 알맞게", ["덜어 주", "덜어 줍니다"]);
+  if (balance.strength === "약한 편") return helps ? view(1, "모자란 힘을", ["보태 주", "보태 줍니다"]) : view(-1, "모자란 힘을 더", ["쓰게 하", "쓰게 합니다"]);
+  return noView;
+}
+
+// 두 기준을 무게 없이 나란히 본다. 한쪽이라도 반갑고 다른 쪽이 부담이 아니면 반가움, 서로 어긋나면 엇갈림이다.
+function judgeElement(gods, element) {
+  const views = [judgeByClimate(gods, element), judgeByBalance(gods, element)].filter(({ value }) => value);
+  const value = Math.sign(views.reduce((sum, view) => sum + view.value, 0));
+  const verdict = value > 0 ? "반가움" : value < 0 ? "부담" : views.length ? "엇갈림" : "무난";
+  return { value, verdict, whys: views.map(({ value: sign, link, why }) => ({ good: sign > 0, link, why })) };
+}
+
+const flowLabels = { 2: "풀리는 때", 1: "조금 풀리는 때", 0: "반반인 때", "-1": "조금 힘든 때", "-2": "힘에 부치는 때" };
+const flowRule = "들어오는 두 글자를 하나씩 봅니다. 반가우면 한 단계 올리고 부담이면 한 단계 내려, 풀리는 때부터 힘에 부치는 때까지 다섯 단계로 나눕니다. 반갑고 부담스러운 까닭은 계절(조후)과 힘의 균형(억부)이라는 전통 기준에서 가져왔고, 단계로 나누는 방법은 우리 앱이 정한 것입니다.";
+const groupMatters = { 비겁: "나와 형제, 동료의 일", 식상: "재주와 표현, 새로 벌이는 일", 재성: "돈과 살림의 일", 관성: "직장과 책임의 일", 인성: "배움과 문서, 도움받는 일" };
+const seatMatters = { 연지: "집안과 어른의 자리", 월지: "일하는 자리", 일지: "사는 곳과 배우자의 자리", 시지: "자녀와 앞날의 자리" };
+
+// 대운과 세운의 흐름. level은 2에서 -2까지이며 충과 육합은 단계에 넣지 않고 까닭에만 적는다.
+function readFlow(pillar, dayMaster, pillars, gods) {
+  const { letters, clashes, unions } = readPeriod(pillar, dayMaster, pillars, gods);
+  const level = letters.reduce((sum, { value }) => sum + value, 0);
+  const label = letters.every(({ verdict }) => verdict === "무난") ? "평탄한 때" : flowLabels[level];
+  const reasonOf = (chars, { element, group, verdict, whys }) => {
+    const head = { 반가움: "반가운", 부담: "부담스러운", 엇갈림: "반가운 면과 부담스러운 면이 함께 있는", 무난: "크게 돕지도 부담되지도 않는" }[verdict];
+    const [one, two] = [...whys].sort((a, b) => b.good - a.good);
+    const because = two ? `${one.link}${verdict === "엇갈림" ? "지만" : "고"}, ${two.why}.` : one ? `${one.why}.` : "";
+    const last = chars.at(-1);
+    const name = `${chars.length > 1 ? `${withParticle(chars[0], "과", "와")} ` : ""}${last}(${element})${withParticle(last, "은", "는").slice(1)}`;
+    return [`${name} ${chars.length > 1 ? "둘 다 " : ""}${head} ${elementNature[element]} 기운입니다.`, because, `${withParticle(groupMatters[group], "이", "가")} 들어옵니다.`].filter(Boolean).join(" ");
+  };
+  const [upper, lower] = letters;
+  // 두 글자의 오행이 같으면 까닭도 같으므로 한 줄로 묶는다.
+  const letterReasons = upper.element === lower.element ? [reasonOf([pillar.stem, pillar.branch], upper)] : [reasonOf([pillar.stem], upper), reasonOf([pillar.branch], lower)];
+  const seatList = (seats) => seats.map((seat) => `${seatMatters[seat]}(${seat})`).join(", ");
+  return {
+    level,
+    label,
+    reasons: [
+      ...letterReasons,
+      clashes.length && `${seatList(clashes)}와 부딪혀(충) 그 자리가 움직이기 쉽습니다. 움직인다는 뜻이지 나쁘다는 뜻은 아닙니다.`,
+      unions.length && `${seatList(unions)}와 어울려(육합) 그 자리의 사람과 일이 잘 붙습니다.`,
+    ].filter(Boolean),
+  };
+}
+
 // 이름, 오늘의 운세처럼 용신을 놓고 견줄 때 쓴다. 기준마다 먼저 꼽은 오행을 모두 용신으로 두고,
-// 전통 정의대로 용신을 낳는 것을 희신, 이기는 것을 기신으로 본다. 두 용신 사이에서 엇갈리는 오행은 기신에서 뺀다.
+// 나머지 가운데 반가운 오행을 희신, 부담스러운 오행을 기신으로 본다. 대운과 세운의 판정과 같은 기준이다.
 function readNeeds(gods) {
   const targets = elementOrder.filter((element) => gods.climate.first.element === element || gods.balance.choices.some((item) => item.element === element));
-  const next = gods.climate.next.map(({ element }) => element);
-  const helpful = elementOrder.filter((element) => !targets.includes(element) && (next.includes(element) || targets.includes(feedsElement[element])));
-  const avoid = elementOrder.filter((element) => !targets.includes(element) && !helpful.includes(element) && targets.includes(controlsElement[element]));
-  return { targets, helpful, avoid };
+  const others = elementOrder.filter((element) => !targets.includes(element));
+  return { targets, helpful: others.filter((element) => judgeElement(gods, element).value > 0), avoid: others.filter((element) => judgeElement(gods, element).value < 0) };
 }
 
 function roleOfElement({ targets, helpful, avoid }, element) {

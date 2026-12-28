@@ -8,7 +8,7 @@ import vm from "node:vm";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 const source = ["reading-data.js", "reading-sayings.js", "reading.js", "classic.js", "app.js"].map(read).join("\n").replace(/\ninit\(\);\s*$/, "\n");
-const app = vm.runInNewContext(`${source}\n({ climateGods, readClassic, stems, branches, stemInfo, parsePillar })`, { Intl, Date, console });
+const app = vm.runInNewContext(`${source}\n({ climateGods, readClassic, readFlow, judgeElement, stems, branches, stemInfo, parsePillar })`, { Intl, Date, console });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const stemNames = plain(app.stems).map(([name]) => name);
@@ -20,6 +20,21 @@ for (const [stem, months] of Object.entries(app.climateGods)) {
   for (const [branch, [first, next, quote]] of Object.entries(months)) {
     assert.ok(stemNames.includes(first) && [...next].every((item) => stemNames.includes(item) && item !== first), `${stem}${branch}`);
     for (const item of [first, ...next]) assert.ok(quote.includes(hanja[item]), `${stem}${branch}: 인용한 구절에 ${item}이 없음`);
+  }
+}
+
+// 대운과 세운의 단계: 두 글자가 모두 반가우면 맨 위, 모두 부담이면 맨 아래이고 까닭에 깨진 글이 없어야 한다.
+for (const text of ["갑자 병인 무진 임자", "경오 임오 병오 갑오", "신유 정유 을축 "]) {
+  const [year, month, day, hour] = text.split(" ").map((item) => (item ? app.parsePillar(item) : null));
+  const dayMaster = app.stemInfo(day.stem), { gods } = app.readClassic(dayMaster, { year, month, day, hour });
+  for (let index = 0; index < 60; index += 1) {
+    const pillar = { stem: stemNames[index % 10], branch: branchNames[index % 12] };
+    const flow = plain(app.readFlow(pillar, dayMaster, { year, month, day, hour }, gods));
+    assert.ok(Math.abs(flow.level) <= 2 && flow.label && flow.reasons.length, `${text} ${pillar.stem}${pillar.branch}`);
+    assert.doesNotMatch(flow.reasons.join(" "), /undefined|NaN|\(\)/);
+    const verdict = app.judgeElement(gods, app.stemInfo(pillar.stem).element).verdict;
+    if (flow.level === 2) assert.equal(verdict, "반가움");
+    if (flow.level === -2) assert.equal(verdict, "부담");
   }
 }
 

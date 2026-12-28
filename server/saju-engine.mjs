@@ -49,7 +49,7 @@ function loadApp() {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "analyzeSaju, readPeriod, godsText, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "analyzeSaju, readPeriod, readFlow, flowRule, godsText, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, stemInfo, branchInfo, stems, branches, timingLine, formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date, console, fetch: fetchLocal, window: {} },
@@ -280,6 +280,7 @@ function describeSaju(app, analysis) {
   const god = usefulGods.yongshin;
   const { classic } = analysis;
   const meet = (pillar) => app.readPeriod(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods);
+  const flow = (pillar) => app.readFlow(app.parsePillar(pillar), analysis.dayMaster, analysis.pillars, classic.gods);
   return {
     name: analysis.input.name,
     metaphor: reading.metaphor,
@@ -294,6 +295,7 @@ function describeSaju(app, analysis) {
     usefulGods: { yongshin: usefulGods.yongshin, heeshin: usefulGods.heeshin, gishin: usefulGods.gishin, reason: withHanja(usefulGods.reason) },
     pattern: { name: analysis.pattern.name, reason: analysis.pattern.reason },
     classic,
+    flowRule: app.flowRule,
     sections: [
       section("오행의 균형", reading.elementNotes),
       section(`일간의 힘: ${strength.label}`, reading.strengthNote),
@@ -305,8 +307,8 @@ function describeSaju(app, analysis) {
     family: reading.family.map(({ title, text: body, note }) => section(title, [body, note])),
     timing: Object.entries(reading.timing).map(([name, range]) => ({ name, good: app.timingLine(range.good), bad: app.timingLine(range.bad) })),
     changeYears: reading.changeYears,
-    daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, meets: meet(pillar), levels: luck.levels, text: withHanja(luck.text) })) },
-    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, meets: meet(pillar), levels: luck.levels, text: withHanja(luck.text) })),
+    daewoon: { note: daewoon.note, cycles: daewoon.cycles.map(({ ageText, isCurrent, pillar, luck }) => ({ ageText, isCurrent, pillar, meets: meet(pillar), flow: flow(pillar), levels: luck.levels, text: withHanja(luck.text) })) },
+    sewoon: sewoon.map(({ year, age, pillar, luck }) => ({ year, age, ageText: `만 ${age}세`, pillar, meets: meet(pillar), flow: flow(pillar), levels: luck.levels, text: withHanja(luck.text) })),
     lunarText: `음력 ${calendarDay.lunar_year}년 ${app.lunarMonthText(calendarDay)}월 ${calendarDay.lunar_day}일`,
     termNote: analysis.solarTermNote,
   };
@@ -425,13 +427,13 @@ const dailyInstructions = `출력 형식:
 - 제목은 이 순서로 하나도 빼지 않고 쓴다: "## 오늘 한마디", "## 일", "## 재물", "## 사람", "## 건강", "## 시간", "## 오늘 할 일", "## 오늘 하지 말 일". 질문이 있으면 "## 오늘 한마디" 바로 다음에 "## 질문에 대한 답"을 넣는다. 다른 지시에 나오는 "한눈에 보기"는 여기서 "오늘 한마디"이고 이름을 바꾸지 않는다.
 - "## 오늘 한마디"의 첫 줄은 띠별 운세처럼 스무 글자 안팎의 아주 짧은 한 문장이고, 그 줄만 통째로 굵게 쓴다. "오늘을 부르는 말"의 맨 앞 것으로 짓는다. 예: "**오늘은 귀인을 만나는 날입니다.**" 특별한 표시가 없으면 고른 날이라고 한다. "귀인", "재물이 든다" 같은 말은 자료에 있을 때만 쓴다.
 - 다음 줄에 두 문장을 붙인다. 오늘 일진의 두 글자를 날씨나 풍경에 빗대고, 그 기운이 이 사람에게 무엇이어서 어떤 하루인지 말한다. "오늘을 부르는 말"에 좋은 것과 조심할 것이 함께 있으면 둘 다 말한다. 타고난 사주를 비유하며 열지 않는다.
-- "## 일", "## 재물", "## 사람", "## 건강"은 한두 문장씩이다. 오늘 있을 법한 장면으로 말하고 바로 할 수 있는 것을 준다. 오늘 들어온 십성이 그 일과 이어지고 용신이나 희신이면 밀어도 된다고, 기신이면 무엇을 덜어 낼지, 이어지는 십성이 없으면 평소대로 하라고 분명히 말한다. "## 사람"은 오늘의 십성과 충, 육합으로 말한다.
+- "## 일", "## 재물", "## 사람", "## 건강"은 한두 문장씩이다. 오늘 있을 법한 장면으로 말하고 바로 할 수 있는 것을 준다. 오늘 들어온 십성이 그 일과 이어지고 "반가움"이면 밀어도 된다고, "부담"이면 무엇을 덜어 낼지, "엇갈림"이면 밀 것과 덜 것을 하나씩, 이어지는 십성이 없으면 평소대로 하라고 분명히 말한다. "## 사람"은 오늘의 십성과 충, 육합으로 말한다.
 - "## 시간"은 "- **13~15시** "처럼 시간만 굵게 쓴 목록이다. 자료의 좋은 때와 조심할 때를 한 줄씩, 무엇을 하거나 미루면 좋은지 붙인다. "뚜렷한 때 없음"이면 그렇다고 한 문장으로 말하고, "오늘 남은 시간이 없음"이면 오늘은 접고 쉬라고 말한다. 자료에 없는 시간은 권하지 않는다.
 - "## 오늘 할 일"과 "## 오늘 하지 말 일"은 하나씩, 오늘 안에 끝낼 수 있는 작고 분명한 행동으로 한 문장씩 쓴다.
 - "## 질문에 대한 답"은 오늘 하면 어떤지 결론부터 서너 문장으로 답한다. 오늘 하루로 가릴 수 없는 큰일이면 그렇다고 말하고, 오늘 해 둘 만한 것을 하나 준다.
 - 행운의 숫자는 화면에 따로 나오므로 글에 쓰지 않는다. 질문이 숫자를 물었을 때만 자료의 숫자로 답한다.
 - 전체 700자 안팎, 질문이 있으면 1,000자 안팎으로 짧게 쓴다. 같은 말을 여러 제목에서 되풀이하지 않는다.
-- 타고난 성격, 평생의 재물과 직업, 대운, 인생 흐름, 내년 이야기는 쓰지 않는다. 십성 같은 말을 쓰면 바로 쉬운 말로 풀고 강약, 용신, 희신, 기신이라는 말은 쓰지 않는다. 용신과 희신은 "반가운 기운", 기신은 "부담스러운 기운"으로 말한다.
+- 타고난 성격, 평생의 재물과 직업, 대운, 인생 흐름, 내년 이야기는 쓰지 않는다. 십성 같은 말을 쓰면 바로 쉬운 말로 풀고 강약, 용신, 희신, 기신이라는 말은 쓰지 않는다. 자료의 판정대로 "반가운 기운", "부담스러운 기운"으로 말한다.
 - 자기 이야기나 익살은 "## 오늘 한마디"의 끝에서 한 문장만 한다. 다른 데서는 하지 않는다.
 - 듣기 좋은 말만 하지 않는다. 조심할 날이면 조심할 날이라고 말하되 겁을 주지 않는다. 병, 합격, 투자 결과, 임신, 이혼은 예언하지 않는다.`;
 
@@ -444,7 +446,7 @@ const counselorTone = `
 // 앱은 주제를 고르게 하지 않으므로 AI 풀이도 분야를 모두 나누어 쓴다.
 const sajuFields = `
 - "한눈에 보기"와 "질문에 대한 답" 다음에는 "## 인생 흐름", "## 금전", "## 일과 직장", "## 연애와 결혼", "## 부모", "## 자녀", "## 컨디션"을 이 순서로 하나도 빼지 않고 쓴다. 분야마다 타고난 모습, 올해와 내년, 조심할 점을 담는다. 용신은 계절로 볼 때와 힘의 균형으로 볼 때를 이유와 함께 말하고, 답이 다르면 다른 대로 들려준다. 질문에서 이미 자세히 답한 분야는 짧게 쓴다.
-- "## 인생 흐름"은 [인생 흐름] 자료와 기준 문서의 "인생 흐름"을 따라 태어났을 때부터 나이 순서대로 죽 읊어 준다. 자료에 "풀리는 때", "힘에 부치는 때"라고 적힌 구간과 해는 그렇게 말하고, 적혀 있지 않으면 좋고 나쁨을 붙이지 않는다. 모양은 다음을 지킨다.
+- "## 인생 흐름"은 [인생 흐름] 자료와 기준 문서의 "인생 흐름"을 따라 태어났을 때부터 나이 순서대로 죽 읊어 준다. 구간과 해마다 자료에 적힌 "풀리는 때", "조금 풀리는 때", "반반인 때", "평탄한 때", "조금 힘든 때", "힘에 부치는 때"를 그대로 따르고, 왜 그런지 들어온 오행의 판정으로 짧게 풀어 준다. 화면에도 같은 말이 나온다. 모양은 다음을 지킨다.
   - "**지나온 길**", "**지금**", "**앞으로**"를 한 줄씩 따로 둔다.
   - 구간마다 "**만 22~31세 (2010~2019년)**"처럼 나이만 굵게 쓴 줄을 따로 두고, 다음 줄에 그 구간의 흐름을 한두 문장으로 말한다. 지나온 구간은 하나도 빼지 않고, 앞으로는 두 구간까지만 쓴다.
   - 자료에 "콕 집을 나이"가 있으면 그 아래에 "- **만 28세 (2016년)** "으로 시작하는 목록 한 줄로, 어떤 운이 들어왔고 무엇이 움직이는 때였는지를 기준 문서의 "상담에서 쓰는 말"로 한두 문장 말한다. 예: "이동수가 있었습니다. 일하는 자리와 사는 자리가 함께 움직이는 때였습니다." 충이 있는 해는 무엇이 움직였는지로 끝내고 조심할 점을 붙이지 않는다. 다른 해도 조심할 점은 자료에서 분명히 나올 때만 따로 한 문장으로 덧붙인다. "홧김에", "욱해서"처럼 본인의 속마음이나 동기를 짐작하지 않는다. 콕 집을 나이가 없는 구간은 흐름만 말하고 넘어간다.
