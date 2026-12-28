@@ -6,6 +6,8 @@ const topicBranches = "자축인묘진사오미신유술해";
 const triads = [["신자진", "유", "인", "진"], ["해묘미", "자", "사", "미"], ["인오술", "묘", "신", "술"], ["사유축", "오", "해", "축"]];
 const topicSeats = { year: "태어난 해", month: "태어난 달", day: "태어난 날", hour: "태어난 시" };
 const literaryBranches = { 갑: "사", 을: "오", 병: "신", 정: "유", 무: "신", 기: "유", 경: "해", 신: "자", 임: "인", 계: "묘" };
+// 식신의 녹이 있는 지지. 『신봉통고』: "丙祿在巳，甲人食丙，又見巳字…是謂天廚食神"
+const kitchenBranches = { 갑: "사", 을: "오", 병: "사", 정: "오", 무: "신", 기: "유", 경: "해", 신: "자", 임: "인", 계: "묘" };
 const elementOrgans = { 목: "간·쓸개·눈", 화: "심장·소장·혀", 토: "비장·위·입", 금: "폐·대장·코", 수: "신장·방광·귀" };
 const elementHazards = { 목: "나무와 높은 곳", 화: "불과 더위", 토: "산길과 공사장", 금: "칼과 기계, 차", 수: "물가와 빙판" };
 const elementTokens = { 목: "청색, 동쪽, 3과 8", 화: "적색, 남쪽, 2와 7", 토: "황색, 가운데, 5와 10", 금: "백색, 서쪽, 4와 9", 수: "흑색, 북쪽, 1과 6" };
@@ -71,6 +73,16 @@ function readStars({ dayMaster, pillars }) {
     noble: { branch: [...nobles].join(", "), seats: seatsOf((branch) => nobles.includes(branch)) },
     literary: { branch: literary, seats: seatsOf((branch) => branch === literary) },
   };
+}
+
+// 하늘의 부엌인 천주. 『삼명통회』 권6은 충을 가장 꺼린다("最嫌沖去暗消除"). 토가 재주(식상)나 돈(재성)이면 여러 재료를 섞는 음식으로 넓힌다.
+function readKitchen({ dayMaster, pillars, classic }) {
+  const branches = Object.values(pillars).filter(Boolean).map(({ branch }) => branch);
+  const branch = kitchenBranches[dayMaster.stem];
+  if (!branches.includes(branch) || branches.includes(branchClashes[branch])) return null;
+  const seats = Object.keys(topicSeats).filter((seat) => pillars[seat]?.branch === branch).map((seat) => topicSeats[seat]);
+  const earthRole = classic.elements.find(({ element }) => element === "토").count > 0 && { 식상: "재주", 재성: "돈" }[["식상", "재성"].find((group) => elementOfGroup(dayMaster.element, group) === "토")];
+  return { branch, seats, earthRole: earthRole || "" };
 }
 
 // 돈의 모양: 정재는 쌓는 돈, 편재는 굴리는 돈. 땅과 문서가 반가운지는 토와 인성의 판정으로 본다. 갈래로 나누는 방법은 앱이 정한 것이다.
@@ -244,7 +256,7 @@ function readYearMarks(analysis) {
 // 옛 책에서 그대로 나오는 것(전통), 근거에서 출발해 우리가 살을 붙인 것(우리 방식), 민간 풍속(민속)을 가른다. 문장에는 섞지 않고 method로만 준다.
 const topicMethods = { wealth: "우리 방식", grip: "우리 방식", hobby: "우리 방식", hazard: "우리 방식", charm: "우리 방식", meeting: "우리 방식", wedding: "우리 방식", samjae: "민속" };
 // 풀이 끝의 표시에 쓰는 말. 풀이마다 달라지지 않게 자료에 적어 준다.
-const methodParts = { business: "간판을 달고 하는 사업", wealth: "재산의 갈래", grip: "쥘 힘이 생기는 때", hobby: "오행별 취미", hazard: "조심할 곳", charm: "인기로 넓힌 도화", meeting: "해를 고르는 법", wedding: "해를 고르는 법", move: "안과 밖 가르기" };
+const methodParts = { food: "음식 장사로 넓힌 천주", business: "간판을 달고 하는 사업", wealth: "재산의 갈래", grip: "쥘 힘이 생기는 때", hobby: "오행별 취미", hazard: "조심할 곳", charm: "인기로 넓힌 도화", meeting: "해를 고르는 법", wedding: "해를 고르는 법", move: "안과 밖 가르기" };
 const withMethod = (topic) => ({ method: topicMethods[topic.id] || "전통", ...topic });
 
 // { id, title, method, lead, lines, value, basis }. lead와 lines는 화면에, value는 AI 자료에 쓴다. 짚을 것이 없으면 lead가 비어 있다.
@@ -262,7 +274,7 @@ function readTopics(analysis, terms) {
   const hourGods = hour && [getTenGod(analysis.dayMaster, stemInfo(hour.stem)), mainTenGod(analysis, "hour")];
   const lateCycles = analysis.daewoon.cycles
     .filter(({ yearStart }) => yearStart !== undefined && topicAge(analysis, yearStart) + 9 >= 60 && topicAge(analysis, yearStart) <= 79)
-    .map(({ yearStart, pillar }) => ({ from: topicAge(analysis, yearStart), pillar, label: readFlow(parsePillar(pillar), analysis.dayMaster, analysis.pillars, analysis.classic.gods).label }));
+    .map(({ yearStart, pillar }) => ({ from: topicAge(analysis, yearStart), pillar, flow: readFlow(parsePillar(pillar), analysis.dayMaster, analysis.pillars, analysis.classic.gods) }));
   const months = readMonths(analysis, terms);
   const grip = isAdult && readGrip(analysis), gifts = readGifts(analysis), outing = readOuting(analysis), hobby = readHobby(analysis);
   const giftLines = [
@@ -270,6 +282,7 @@ function readTopics(analysis, terms) {
     gifts.hands && `재주와 표현을 뜻하는 식상이 ${countGroup(analysis, "식상")}개로 강합니다.`,
   ].filter(Boolean);
   const outingLead = { 밖: "집 안에만 있기보다 밖으로 다녀야 풀리는 사주입니다.", 안: "한자리에서 힘을 모을 때 풀리는 사주입니다.", "": "" }[outing.side];
+  const kitchen = readKitchen(analysis);
   const luckyElements = welcomeTargets(analysis.needs, analysis.classic.gods);
   const samjae = readSamjae(analysis);
   const samjaeText = samjae.years.map(({ year, name, label }) => `${year}년 ${name}(그해 운은 ${label})`).join(", ");
@@ -306,11 +319,18 @@ function readTopics(analysis, terms) {
       lead: isAdult && gifts.seat ? `돈방석에 앉은 사주입니다.${gifts.hands ? " 손재주도 타고났습니다." : ""}` : "손재주를 타고났습니다.",
       lines: giftLines, value: giftLines.join(" "), basis: "일지의 재성, 식상",
     },
+    // 앞은 옛 책의 천주이고, 음식 장사와 섞는 음식은 거기서 넓힌 말이다.
+    kitchen && {
+      id: "food", title: "음식 복", method: "우리 방식",
+      lead: `먹을 복과 음식 솜씨를 타고났습니다.${isAdult && kitchen.earthRole ? " 여러 재료를 한데 섞어 만드는 음식이 잘 맞습니다." : ""}`,
+      lines: [`${kitchen.seats.join(", ")}에 하늘의 부엌이라는 천주(${kitchen.branch})가 있습니다.`, isAdult && kitchen.earthRole && `${withParticle(kitchen.earthRole, "을", "를")} 뜻하는 글자가 흙입니다. 흙은 다른 네 기운을 한데 모아 이루어 주는 기운이라, 섞고 버무리는 일로 봅니다.`].filter(Boolean),
+      value: `하늘의 부엌이라는 천주(${kitchen.branch})가 ${kitchen.seats.join(", ")}에 있어 먹을 복과 음식 솜씨가 있음.${isAdult && kitchen.earthRole ? ` ${withParticle(kitchen.earthRole, "을", "를")} 뜻하는 글자가 토이고, 토는 다른 네 기운을 한데 모아 이루어 주는 기운이라 비빔밥이나 만두소처럼 여러 재료를 섞어 만드는 음식이 맞음` : ""}`, basis: "『신봉통고』와 『삼명통회』 권6 천주, 『삼명통회』 권1 토",
+    },
     {
       id: "months", title: "달마다의 흐름", lead: "", lines: [],
       value: `묶어 보면 ${monthRuns(months)}. 한 달씩 보면 ${months.map(({ year, from, pillar, meets, flow }) => {
         const seats = meets.clashes.filter((seat) => ["월지", "일지"].includes(seat));
-        return `${year}년 ${Number(from.slice(5, 7))}월 ${Number(from.slice(8))}일부터 ${pillar} ${flow.label}(${meets.letters.map(({ group }) => group).join("·")}${seats.length ? `, ${seats.join("·")}와 충` : ""})`;
+        return `${year}년 ${Number(from.slice(5, 7))}월 ${Number(from.slice(8))}일부터 ${pillar} ${flowWord(flow)}(${meets.letters.map(({ group }) => group).join("·")}${seats.length ? `, ${seats.join("·")}와 충` : ""})`;
       }).join(", ")}`, basis: "월주, 대운과 세운에 쓰는 판정",
     },
     {
@@ -371,9 +391,9 @@ function readTopics(analysis, terms) {
       value: `${samjae.isNow ? "지금 삼재에 들어 있음" : "지금은 삼재가 아님"}. ${samjae.isNow ? "이번" : "다음"} 삼재: ${samjaeText}. 띠만 보는 민간 풍속이라 대운과 세운의 판정에는 넣지 않음`, basis: "『동국세시기』, 『한국민족문화대백과사전』 삼재",
     },
     {
-      id: "late", title: "말년", lead: lateCycles.length ? `${lateCycles.map(({ from, label }) => `만 ${from}~${from + 9}세는 ${label}`).join(", ")}입니다.` : "",
-      lines: [...lateCycles.map(({ from, pillar, label }) => `만 ${from}~${from + 9}세 ${pillar} 대운: ${label}`), hour ? `말년을 뜻하는 태어난 시의 십성: ${hourGods.join(", ")}` : "태어난 시를 알면 더 볼 수 있습니다."],
-      value: `${hour ? `시주 ${hour.stem}${hour.branch}, 천간 ${hourGods[0]}, 지지 ${hourGods[1]}` : "태어난 시를 몰라 시주는 볼 수 없음"}. 예순 무렵부터의 대운: ${lateCycles.map(({ from, pillar, label }) => `만 ${from}~${from + 9}세 ${pillar} ${label}`).join(", ") || "계산한 값이 없음"}`, basis: "시주, 대운",
+      id: "late", title: "말년", lead: lateCycles.length ? `${lateCycles.map(({ from, flow }) => `만 ${from}~${from + 9}세는 ${flow.label}`).join(", ")}입니다.` : "",
+      lines: [...lateCycles.map(({ from, pillar, flow }) => `만 ${from}~${from + 9}세 ${pillar} 대운: ${flowWord(flow)}`), hour ? `말년을 뜻하는 태어난 시의 십성: ${hourGods.join(", ")}` : "태어난 시를 알면 더 볼 수 있습니다."],
+      value: `${hour ? `시주 ${hour.stem}${hour.branch}, 천간 ${hourGods[0]}, 지지 ${hourGods[1]}` : "태어난 시를 몰라 시주는 볼 수 없음"}. 예순 무렵부터의 대운: ${lateCycles.map(({ from, pillar, flow }) => `만 ${from}~${from + 9}세 ${pillar} ${flowWord(flow)}`).join(", ") || "계산한 값이 없음"}`, basis: "시주, 대운",
     },
     {
       id: "token", title: "행운의 색과 방향, 숫자", lead: `${luckyElements.map((element) => elementTokens[element].split(", ").slice(0, 2).join("과 ")).join(", ")}입니다.`,

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { run, topicTools } from "../server/saju-engine.mjs";
 
-const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
+const { readTopics, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readYearMarks, readMonths, loadJieTerms, monthGanji, analyzeAt } = await topicTools();
 
 // 『연해자평』: 갑자일 갑자시는 경금이 자에서 사(死). 『신봉통고』: 을일 신시는 경금이 건록(임관)이라 자식이 많다.
 const chart = (stem, yinyang, element, hourStem, hourBranch, gender = "남성") => ({ dayMaster: { stem, yinyang, element }, pillars: { hour: { stem: hourStem, branch: hourBranch } }, input: { gender } });
@@ -38,13 +38,14 @@ for (let year = 1950; year <= 2005; year += 5) {
     // 행운의 색과 숫자는 부담스러운 오행에서 고르지 않는다.
     const token = topics.find(({ id }) => id === "token");
     assert.deepEqual([...token.lines].map((line) => line[0]), [...hobby.elements]);
-    assert.equal(topics.length, 14 + [grip, grip, gifts.seat || gifts.hands].filter(Boolean).length);
+    assert.equal(topics.length, 14 + [grip, grip, readKitchen(analysis), gifts.seat || gifts.hands].filter(Boolean).length);
     assert.equal(topics.some(({ id }) => id === "business"), Boolean(grip));
     if (grip) {
       assert.ok(grip.roots.length >= 1 && grip.money.length >= 1);
       assert.ok(!readYearMarks(analysis)(grip.roots[0].year).some(({ id }) => id === "loss"));
     }
     add("돈과 쥘 힘(재다신약)", grip ? "해당" : "아님");
+    add("음식 복", readKitchen(analysis) ? (readKitchen(analysis).earthRole ? "섞는 음식" : "천주만") : "없음");
     add("돈방석", gifts.seat ? "있음" : "없음");
     add("손재주", gifts.hands ? "있음" : "없음");
     add("밖이나 안", readOuting(analysis).side || "말하지 않음");
