@@ -143,12 +143,20 @@ function readTopics(analysis, terms) {
   const months = readMonths(analysis, terms);
   const travels = years.filter((item) => horses.includes(item) || moves.includes(item));
   const { targets } = analysis.needs;
-  const paperName = isAdult ? "문서" : "공부";
+  const paperName = isAdult ? "문서운" : "공부운", checkName = isAdult ? "안 좋아 주의할 해" : "약해 무겁게 느낄 해";
+  // 좋다, 안 좋다를 먼저 말하고 까닭을 붙인다. 문서(인성)의 오행은 사람마다 하나라 까닭도 하나다.
+  const sealElement = elementOfGroup(analysis.dayMaster.element, "인성");
+  const sealWhys = judgeElement(analysis.classic.gods, sealElement).whys;
+  const sealWhy = (good) => sealWhys.filter((item) => item.good === good).map(({ why }) => why).join(". ");
+  const paperWhy = [
+    papers.length && `좋은 까닭: ${isAdult ? "문서" : "공부"}를 뜻하는 ${elementNature[sealElement]} 기운이 ${sealWhy(true)}.`,
+    checks.length && `${isAdult ? "주의할" : "무거운"} 까닭: ${isAdult ? "문서 일은 생기지만" : "배울 것은 많아지지만"}, 그 ${elementNature[sealElement]} 기운이 ${sealWhy(false)}.`,
+  ].filter(Boolean);
   return [
     isAdult && {
       id: "wealth", title: "재산 늘리기", lead: `${withParticle(wealth.lean, "이", "가")} 어울립니다.`,
-      lines: [`돈의 모양: ${wealth.shape}`, `${wealth.why}입니다.`, yearLine("돈이 반갑게 드는 해", gain), yearLine("사람 때문에 나가기 쉬운 해", leak)],
-      value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. 돈이 반갑게 드는 해: ${listYears(gain)}. 사람 때문에 나가기 쉬운 해: ${listYears(leak)}`, basis: "십성",
+      lines: [`돈의 모양: ${wealth.shape}`, `${wealth.why}입니다.`, yearLine("돈 운이 좋은 해", gain), yearLine("사람 때문에 돈이 나가기 쉬워 주의할 해", leak)],
+      value: `${wealth.shape}. 어울리는 쪽은 ${wealth.lean}. ${wealth.why}. 돈 운이 좋은 해: ${listYears(gain)}. 사람 때문에 돈이 나가기 쉬워 주의할 해: ${listYears(leak)}`, basis: "십성",
     },
     {
       id: "months", title: "달마다의 흐름", lead: "", lines: [],
@@ -159,14 +167,14 @@ function readTopics(analysis, terms) {
     },
     {
       id: "document", title: isAdult ? "문서와 계약" : "공부와 자격",
-      lead: papers.length ? `${leadYears(papers)}에 ${paperName} 운이 반갑게 듭니다.` : checks.length ? `${leadYears(checks)}에는 ${isAdult ? "계약서를 한 번 더 살피세요" : "공부가 무겁게 느껴질 수 있습니다"}.` : stars.literary.seats.length ? "글과 배움을 돕는 기운을 타고났습니다." : "",
-      lines: [yearLine(`${paperName}가 반갑게 드는 해`, papers), yearLine("한 번 더 살필 해", checks), seatLine("글과 배움을 돕는 문창귀인", stars.literary)],
-      value: `문서가 반갑게 드는 해: ${listYears(papers)}. 문서를 한 번 더 살필 해: ${listYears(checks)}. 문창귀인은 ${seatText(stars.literary)}`, basis: "십성, 『명리탐원』 문창",
+      lead: papers.length ? `${leadYears(papers)}에 ${withParticle(paperName, "이", "가")} 좋습니다.` : checks.length ? `${leadYears(checks)}에는 ${isAdult ? "문서운이 안 좋으니 계약을 조심하세요" : "공부운이 약해 공부가 무겁게 느껴질 수 있습니다"}.` : stars.literary.seats.length ? "글과 배움을 돕는 기운을 타고났습니다." : "",
+      lines: [yearLine(`${paperName}이 좋은 해`, papers), yearLine(`${paperName}이 ${checkName}`, checks), ...paperWhy, seatLine("글과 배움을 돕는 문창귀인", stars.literary)],
+      value: `${paperName}이 좋은 해: ${listYears(papers)}. ${paperName}이 ${checkName}: ${listYears(checks)}. ${paperWhy.map((line) => `${line} `).join("")}문창귀인은 ${seatText(stars.literary)}`, basis: "십성, 『명리탐원』 문창",
     },
     {
       id: "move", title: "이동과 여행",
       lead: travels.length ? `${leadYears(travels)}에 움직일 기운이 듭니다.` : stars.horse.seats.length ? "타고나기를 돌아다니는 기운이 있습니다." : "",
-      lines: [seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves)],
+      lines: [seatLine("돌아다니는 기운인 역마", stars.horse), yearLine("역마가 드는 해", horses), yearLine("일하는 자리나 사는 자리가 움직이는 해(충)", moves), "움직이는 해는 좋고 나쁨이 아니라 변화가 생기는 해입니다."],
       value: `역마는 ${seatText(stars.horse)}. 역마가 드는 해: ${listYears(horses)}. 일하는 자리나 사는 자리가 움직이는 해: ${listYears(moves)}`, basis: "『연해자평』 역마, 충",
     },
     {
