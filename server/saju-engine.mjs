@@ -62,7 +62,7 @@ function loadApp(now) {
       return { ok: false, status: 404 };
     }
   };
-  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
+  const exports = "readTopics, readYearMarks, readPairTopics, readChildren, readWealth, readStars, readBody, readMeetingYears, readSamjae, readGrip, readKitchen, readGifts, readOuting, readHobby, readMonths, loadJieTerms, monthGanji, topicsPrompt, analyzeSaju, readPeriod, readFlow, flowRule, godsText, nameNeedsText, strengthText, letterCountPrompt, analyzeToday, buildGptPrompt, buildCompatibilityPrompt, buildDailyPrompt, fetchSajuDay, parsePillar, getTenGod, stemInfo, branchInfo, stems, branches, timingLine, currentTime: () => new Date(), formatDate, formatTime, koreaParts, lunarMonthText";
   return vm.runInNewContext(
     `${source}\n({ ${exports}, setReportInstructions(text) { buildReportOutputInstructions = () => text; } })`,
     { Intl, Date: Clock, console, fetch: fetchLocal, window: {} },
@@ -199,7 +199,8 @@ const namingOptionText = (options) => ["한자의 부수와 뜻", options.initia
 const chartFacts = (app, analysis) => {
   const { classic, needs } = analysis;
   const pillars = describePillars(app, analysis.pillars).map(({ label, known, stem, branch }) => `${label} ${known ? stem + branch : "미상"}`).join(", ");
-  return `${pillars}\n${app.letterCountPrompt(analysis)}\n일간의 힘: ${classic.strength.label}. ${app.strengthText(analysis)}\n용신: ${needs.targets.join(", ")}. ${app.godsText(classic.gods)}`;
+  return `${pillars}\n${app.letterCountPrompt(analysis)}\n일간의 힘: ${classic.strength.label}. ${app.strengthText(analysis)}\n용신: ${needs.targets.join(", ")}. ${app.godsText(classic.gods)}
+${app.nameNeedsText(analysis.nameNeeds)}`;
 };
 
 // 별을 눌러 둔 이름은 한자까지 받아 그대로 다시 설명한다.
@@ -238,15 +239,15 @@ async function readNamingCase(app, input) {
   const surname = readSurname(hanja, input.surname);
   const options = readNamingOptions(input.options);
   const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "아기"), ""));
-  const { classic, needs: need } = analysis;
-  const reason = app.godsText(classic.gods);
+  const { classic, nameNeeds: need } = analysis;
+  const reason = `${app.godsText(classic.gods)} ${app.nameNeedsText(need)}`;
   const base = {
     surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
     pillars: describePillars(app, analysis.pillars), elements: analysis.elementScore.percent, classic,
     need: { ...need, yongshin: need.targets[0], reason: withHanja(reason) },
     counts: countHanja(hanja, need, options.basis),
   };
-  const head = `[사주]\n용신: ${need.targets.join(", ")}\n${reason}\n\n[작명 조건]\n${namingOptionText(options)}`;
+  const head = `[사주]\n이름으로 채울 오행: ${need.targets.join(", ")}\n${reason}\n\n[작명 조건]\n${namingOptionText(options)}`;
   const chart = chartFacts(app, analysis);
   return { hanja, gender, surname, options, need, base, head, chart };
 }
@@ -331,7 +332,7 @@ async function calculateBirthday(app, input) {
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();
   const days = best.map(({ date, weekday, weeks, days: extraDays, zone, times }) => {
-    const naming = describeNaming(hanja, times[0].analysis.needs, surname, gender, options, 5, { exclude: shown });
+    const naming = describeNaming(hanja, times[0].analysis.nameNeeds, surname, gender, options, 5, { exclude: shown });
     naming.names.forEach(({ name }) => shown.add(name.slice(surname.hangul.length)));
     return { date, weekday, weeks, days: extraDays, zone, times: times.slice(0, 3).map(describeTime), naming };
   });
@@ -428,7 +429,7 @@ async function calculate(app, service, input) {
     const person = readPerson(input.person, "본인");
     const analysis = app.analyzeSaju(toSajuData(person, await findDay(app, person, "본인"), question));
     const result = describeSaju(app, analysis);
-    const named = nameElements(person.name.replace(/\s/g, ""), { dayElement: result.dayMaster.element, counts: analysis.classic.elements, needs: analysis.needs });
+    const named = nameElements(person.name.replace(/\s/g, ""), { dayElement: result.dayMaster.element, counts: analysis.classic.elements, needs: analysis.nameNeeds });
     const terms = await app.loadJieTerms();
     const topics = [...app.readTopics(analysis, terms)];
     const more = app.topicsPrompt(publicTopics(topics));

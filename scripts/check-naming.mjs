@@ -34,6 +34,7 @@ for (const surname of ["김", "남궁"]) for (const basis of ["haerye", "unhae"]
   assert.doesNotMatch(JSON.stringify(result) + prompt, /undefined|NaN|\[object/);
   assert.match(interpretPrompt, /naming-rules\.md/);
   const { targets } = result.need;
+  assert.ok(targets.length && targets.every((element) => !result.need.avoid.includes(element)));
   for (const item of result.names) {
     names += 1;
     assert.ok(item.syllables.some(({ element }) => targets.includes(element)));

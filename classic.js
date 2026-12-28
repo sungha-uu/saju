@@ -279,6 +279,15 @@ function welcomeTargets({ targets }, gods) {
   return targets.filter((element) => judgeElement(gods, element).value > 0);
 }
 
+// 이름으로 채울 오행. 대운, 세운과 같은 기준으로 반가운 용신만 채우고, 계절에는 필요해도 이 사람에게 부담인 용신은 피할 쪽으로 옮긴다.
+function readNameNeeds(needs, gods) {
+  const targets = welcomeTargets(needs, gods);
+  const burdens = needs.targets.filter((element) => judgeElement(gods, element).value < 0);
+  return { targets, helpful: needs.helpful, avoid: [...needs.avoid, ...burdens], burdens };
+}
+
+const nameNeedsText = ({ targets, burdens }) => `이름으로 채울 기운은 ${targets.join(", ")}입니다.${burdens.length ? ` ${withParticle(burdens.join(", "), "은", "는")} 계절에는 필요하지만 이 사람에게는 부담이라 이름으로 채우지 않습니다.` : ""}`;
+
 function roleOfElement({ targets, helpful, avoid }, element) {
   return targets.includes(element) ? "용신" : helpful.includes(element) ? "희신" : avoid.includes(element) ? "기신" : "";
 }

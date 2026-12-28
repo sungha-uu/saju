@@ -503,6 +503,7 @@ function analyzeSaju(data) {
     strength,
     classic,
     needs: readNeeds(classic.gods),
+    nameNeeds: readNameNeeds(readNeeds(classic.gods), classic.gods),
     keySignals: [
       `${dayMaster.stem}${dayMaster.element} 일간`,
       `일간의 힘 ${classic.strength.label}`,
