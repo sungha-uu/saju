@@ -22,6 +22,7 @@
 
 | 버전 | 날짜 | 바뀐 것 |
 |---|---|---|
+| 5.15 | 2026-12-29 | 취미와 행운의 색, 방향, 숫자를 한 항목에서 모두 말하고, 자료의 기질을 하나도 빼지 않음. 돈 부담은 금전 주제에서만 말함 |
 | 5.14 | 2026-12-29 | 삼재를 해가 나쁜 까닭으로 쓰지 않음. 같은 해의 같은 주의는 한 곳에서만 말하고, 권하는 행동은 가장 큰 고민을 덜어 주는 것부터 줌 |
 | 5.13 | 2026-12-29 | 조심할 곳은 짐이 되는 기운을 하나만 고르지 않고 모두 짚음. 펼친 글에서 첫 문장과 같은 말을 빼고, 인연이 드는 해는 왜 그 해인지와 해마다의 운을 말함 |
 | 5.12 | 2026-12-29 | 인생 흐름에서 앞으로 열 해를 하나도 빠뜨리지 않게 함. 모자란 점에는 그 점을 바로 돕는 습관을 붙임. 근거 줄의 용어를 풀어 줌 |
@@ -65,7 +66,7 @@
 | 1.1 | 2026-12-27 | 상담가가 마주 앉아 하는 말투로 바꿈 |
 | 1.0 | 2026-12-27 | 관운, 부모, 배우자 자리, 일, 자녀를 읽는 첫 규칙 |
 
-<!-- 규칙 지문 5.14 31dcdc7f7693 -->
+<!-- 규칙 지문 5.15 d4281a995e05 -->
 
 이 문서, `docs/our-harness.md`, `docs/reading-rules.md`, `docs/naming-rules.md`, `docs/question-rules.md`, `reading.js`, `classic.js`, `topics.js`, `reading-data.js`, `reading-sayings.js`, `server/name-elements.mjs`, `server/saju-engine.mjs`의 AI 지시문, `app.js`의 `periodText`, `flowText`, `verdictPrompt`, `cautionText`, `lifeFlowPrompt`, `analyzeToday`, `todayPrompt`, `buildDailyPrompt` 가운데 하나라도 고치면 표 맨 위에 새 버전과 바뀐 것 한 줄을 더하고 `node scripts/check-rules-version.mjs --stamp`를 실행한다. 버전을 올리지 않으면 점검에서 걸린다. 이어서 `node scripts/check-answers.mjs --stamp`를 실행한다. 가상 인물의 답이 앞 버전과 달라진 항목이 `docs/answer-changes.md`에 적히고, 항목마다 까닭을 적어야 점검을 통과한다. 말투나 조건을 고치면 뒷자리를, 풀이의 틀이 달라지면 앞자리를 올린다. 기록에는 누구의 사례인지 적지 않는다.
 
