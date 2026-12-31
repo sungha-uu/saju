@@ -331,10 +331,19 @@ async function calculateBirthday(app, input) {
   });
   // 용신이 같은 날끼리 같은 이름만 되풀이되지 않게, 앞 날짜에 나온 이름은 건너뛴다.
   const shown = new Set();
-  const days = best.map(({ date, weekday, weeks, days: extraDays, zone, times }) => {
-    const naming = describeNaming(hanja, times[0].analysis.nameNeeds, surname, gender, options, 5, { exclude: shown });
-    naming.names.forEach(({ name }) => shown.add(name.slice(surname.hangul.length)));
-    return { date, weekday, weeks, days: extraDays, zone, times: times.slice(0, 3).map(describeTime), naming };
+  const describeDay = ({ date, weekday, weeks, days: extraDays, zone, times }, exclude) => ({
+    date, weekday, weeks, days: extraDays, zone, times: times.slice(0, 3).map(describeTime),
+    naming: describeNaming(hanja, times[0].analysis.nameNeeds, surname, gender, options, 5, { exclude }),
+  });
+  const days = best.map((item) => {
+    const day = describeDay(item, shown);
+    day.naming.names.forEach(({ name }) => shown.add(name.slice(surname.hangul.length)));
+    return day;
+  });
+  // 추천하지 않은 날도 점수가 있으면 달력에서 눌러 볼 수 있게 설명을 보낸다. 날이 많아 화면에 쓰지 않는 값은 뺀다.
+  const others = calendar.filter((day) => day.times.length && !best.includes(day)).map((day) => {
+    const described = describeDay(day, new Set());
+    return { ...described, times: described.times.map(({ reasons, elements, classic, ...time }) => time) };
   });
   return {
     result: {
@@ -342,7 +351,7 @@ async function calculateBirthday(app, input) {
       dueDate, gender, genderNote: gender ? "" : "성별을 모르면 남아와 여아의 대운 점수를 평균합니다. 성별을 알면 순서가 바뀔 수 있습니다.",
       notice: safetyNotice, zones, surname, surnameChoices: surnameChoices(hanja, surname.hangul), options,
       calendar: calendar.map(({ date, weekday, weeks, days: extraDays, zone, past, score }) => ({ date, weekday, weeks, days: extraDays, zone, past, score: score ?? null })),
-      best: days,
+      best: days, others,
     },
     facts: () => [
       `[출산 예정일]\n${dueDate}. 아기 성별: ${gender || "모름(대운 점수는 남아와 여아의 평균)"}\n견준 부모: ${parents.map(({ who }) => who).join(", ") || "없음(부모 항목을 빼고 아홉 항목을 100점으로 맞춤)"}\n점수: ${scoreRule}`,

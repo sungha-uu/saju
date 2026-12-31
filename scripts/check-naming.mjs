@@ -102,6 +102,16 @@ for (const [parents, who] of [[{ father, mother }, ["아빠", "엄마"]], [{ mot
   assert.ok(family.scoreVersion === 2 && family.scoreRule && family.best.every(({ times }) => times.every(({ total, parts }) => total === 10 && parts.at(-1).id === "parents" && who.every((name) => parts.at(-1).detail.includes(name)))));
   assert.doesNotMatch(JSON.stringify(family), /1990-05-15|1992-03-01|undefined|NaN|\[object/);
 }
+// 점수가 있는 날은 추천하지 않은 날도 모두 설명이 있고, 달력의 점수와 같다.
+for (const { calendar, best, others } of [plain, wide]) {
+  const described = [...best, ...others];
+  const scoredDays = calendar.filter(({ score }) => score !== null);
+  assert.equal(described.length, scoredDays.length);
+  for (const { date, score } of scoredDays) {
+    const found = described.filter((item) => item.date === date);
+    assert.ok(found.length === 1 && found[0].times[0].score === score && found[0].times[0].parts.length && found[0].naming.names.length);
+  }
+}
 const soon = await birthday({ dueDate: day(0) });
 assert.ok(soon.best.every(({ date }) => date >= day(0)));
 
